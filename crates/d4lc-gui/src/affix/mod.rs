@@ -357,7 +357,8 @@ pub fn affix_slot_index(token: &str) -> Option<usize> {
 
 /// Append one per-slot affix entry to a preset, mirroring upstream
 /// `AffixManager.AddAffix` (AffixManager.cs:141-158): the entry carries the
-/// clicked item type and the normal-color default, and every click appends
+/// clicked item type, the normal-color default and the affix's catalog
+/// `TuningPrisms` (`affixInfo.TuningPrisms.ToList()`), and every click appends
 /// a new entry (upstream does not dedupe — the SetAffix dialog's Done gate
 /// rejects the resulting duplicates instead).
 ///
@@ -369,6 +370,7 @@ pub fn append_affix_slot_entry(
     affix_id: &str,
     slot_token: &str,
     color: &str,
+    tuning_prisms: &[String],
 ) -> Result<PresetEntry, String> {
     if affix_slot_index(slot_token).is_none() {
         return Err(format!("Unknown affix item type {slot_token:?}."));
@@ -388,7 +390,7 @@ pub fn append_affix_slot_entry(
         is_greater: false,
         is_implicit: false,
         is_tempered: false,
-        tuning_prisms: Vec::new(),
+        tuning_prisms: tuning_prisms.to_vec(),
     };
     preset.entries.push(entry.clone());
     state.rules_revision = state.rules_revision.saturating_add(1);
@@ -1077,8 +1079,9 @@ mod tests {
     fn append_affix_slot_entry_appends_a_typed_entry_and_bumps_the_revision() {
         let mut editor = sample_editor();
         let revision = editor.rules_revision;
-        let entry = append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000")
-            .expect("known slot should append");
+        let entry =
+            append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000", &[])
+                .expect("known slot should append");
         assert_eq!(entry.kind, PresetEntryKind::Affix);
         assert_eq!(entry.id, "AttackSpeed");
         assert_eq!(entry.item_type.as_deref(), Some("helm"));
@@ -1086,7 +1089,7 @@ mod tests {
         assert_eq!(editor.rules_revision, revision + 1);
 
         // Upstream appends on every click — no dedupe (AffixManager.cs:141-158).
-        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000")
+        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000", &[])
             .expect("second click appends again");
         assert_eq!(editor.presets[0].entries.len(), 2);
     }
@@ -1094,8 +1097,12 @@ mod tests {
     #[test]
     fn append_affix_slot_entry_rejects_unknown_slots_and_presets() {
         let mut editor = sample_editor();
-        assert!(append_affix_slot_entry(&mut editor, "Test", "x", "charm", "#FF0000").is_err());
-        assert!(append_affix_slot_entry(&mut editor, "Missing", "x", "helm", "#FF0000").is_err());
+        assert!(
+            append_affix_slot_entry(&mut editor, "Test", "x", "charm", "#FF0000", &[]).is_err()
+        );
+        assert!(
+            append_affix_slot_entry(&mut editor, "Missing", "x", "helm", "#FF0000", &[]).is_err()
+        );
         assert!(editor.presets[0].entries.is_empty());
     }
 
@@ -1408,9 +1415,11 @@ mod tests {
     #[test]
     fn set_affix_on_any_item_writes_every_entry_of_the_affix() {
         let mut editor = sample_editor();
-        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000").unwrap();
-        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "ring", "#FF0000").unwrap();
-        append_affix_slot_entry(&mut editor, "Test", "CritChance", "helm", "#FF0000").unwrap();
+        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000", &[])
+            .unwrap();
+        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "ring", "#FF0000", &[])
+            .unwrap();
+        append_affix_slot_entry(&mut editor, "Test", "CritChance", "helm", "#FF0000", &[]).unwrap();
         let revision = editor.rules_revision;
 
         assert_eq!(
@@ -1457,10 +1466,12 @@ mod tests {
         // Receive(SelectedAffixesChangedMessage): some but not all entries
         // of the id any-type -> all of them become any-type.
         let mut editor = sample_editor();
-        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000").unwrap();
+        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000", &[])
+            .unwrap();
         set_affix_on_any_item(&mut editor, "Test", "AttackSpeed", true).unwrap();
-        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "ring", "#FF0000").unwrap();
-        append_affix_slot_entry(&mut editor, "Test", "CritChance", "helm", "#FF0000").unwrap();
+        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "ring", "#FF0000", &[])
+            .unwrap();
+        append_affix_slot_entry(&mut editor, "Test", "CritChance", "helm", "#FF0000", &[]).unwrap();
         let revision = editor.rules_revision;
 
         assert_eq!(

@@ -539,12 +539,21 @@ fn add_affix_slot(
         .ok_or_else(|| "No preset selected.".to_string())?;
     let color =
         crate::actions::affix_cmds::default_entry_color(state, d4lc_gui::PresetEntryKind::Affix);
+    // Upstream copies the dialog affix's `AffixInfo.TuningPrisms`; the
+    // port's affix info is the loaded screen catalog row of the same id.
+    let tuning_prisms = state
+        .affix_catalog
+        .as_ref()
+        .and_then(|catalog| catalog.entry(d4lc_rules::CatalogKind::Affix, affix_id))
+        .map(|entry| entry.tuning_prisms.clone())
+        .unwrap_or_default();
     append_affix_slot_entry(
         &mut state.affix_preset_editor,
         &preset_name,
         affix_id,
         slot_token,
         &color,
+        &tuning_prisms,
     )?;
     sync_affix_on_any_item(&mut state.affix_preset_editor, &preset_name, affix_id)?;
     state.bump_rules_input_revision();
@@ -1428,6 +1437,48 @@ mod tests {
                 ("AttackSpeed".to_string(), "ring".to_string(), true),
             ]
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn add_affix_slot_copies_the_catalog_tuning_prisms() {
+        // Upstream AffixManager.AddAffix: `TuningPrisms =
+        // affixInfo.TuningPrisms.ToList()` on the new entry, so the overlay
+        // can draw the prism hint for a manually added affix.
+        let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let workspace = manifest_dir
+            .parent()
+            .and_then(|crates| crates.parent())
+            .expect("workspace root");
+        let catalog =
+            d4lc_rules::AffixCatalog::load(&d4lc_assets::AssetRepository::new(workspace), "enUS")
+                .expect("the vendored enUS catalog");
+        let attack_speed = catalog
+            .entries(d4lc_rules::CatalogKind::Affix)
+            .iter()
+            .find(|entry| entry.id.starts_with("AttackSpeed;AttackSpeed_Greater;"))
+            .expect("the enUS AttackSpeed row")
+            .id
+            .clone();
+
+        let root = temp_config_root("slot-add-prisms");
+        let mut state = AppState::default_startup();
+        state.affix_preset_editor.create_preset("Test").unwrap();
+        state.affix_catalog = Some(catalog);
+        super::add_affix_slot(&mut state, &root, &attack_speed, "helm").unwrap();
+        // An id the catalog does not know keeps an empty list.
+        super::add_affix_slot(&mut state, &root, "NotInTheCatalog", "helm").unwrap();
+
+        let entries = state.affix_preset_editor.selected_preset_entries().unwrap();
+        assert_eq!(entries[0].tuning_prisms, ["TuningStone_1"]);
+        assert!(entries[1].tuning_prisms.is_empty());
+        let presets = d4lc_config::load_affix_presets(&root).unwrap();
+        let stored = &presets
+            .iter()
+            .find(|preset| preset.name == "Test")
+            .unwrap()
+            .item_affixes;
+        assert_eq!(stored[0].tuning_prisms, ["TuningStone_1"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 

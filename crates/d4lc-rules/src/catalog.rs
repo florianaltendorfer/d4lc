@@ -175,6 +175,10 @@ pub struct CatalogEntry {
     /// Raw `Type` token of a sigil (`Dungeon`/`Positive`/`Minor`/`Major`/
     /// `Misc`); `None` for the other kinds.
     pub sigil_type: Option<String>,
+    /// An affix row's `TuningPrisms` (upstream `AffixInfo.TuningPrisms`,
+    /// copied onto a new preset entry by `AffixManager.AddAffix`); empty for
+    /// the other kinds.
+    pub tuning_prisms: Vec<String>,
 }
 
 impl CatalogEntry {
@@ -196,6 +200,7 @@ impl CatalogEntry {
             is_condition: false,
             is_effect: false,
             sigil_type: None,
+            tuning_prisms: Vec::new(),
         }
     }
 }
@@ -375,6 +380,19 @@ fn entry_from_row(kind: CatalogKind, row: &Value, id: String, label: String) -> 
             && string_field(row, "RuneType").is_some_and(|value| value == "effect"),
         sigil_type: (kind == CatalogKind::Sigil)
             .then(|| string_field(row, "Type").unwrap_or_default()),
+        tuning_prisms: if kind == CatalogKind::Affix {
+            row.get("TuningPrisms")
+                .and_then(Value::as_array)
+                .map(|values| {
+                    values
+                        .iter()
+                        .filter_map(|value| value.as_str().map(ToOwned::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        },
     }
 }
 
@@ -424,6 +442,23 @@ mod tests {
         assert_eq!(catalog.entries(CatalogKind::Sigil).len(), ENUS_SIGILS);
         assert_eq!(catalog.entries(CatalogKind::Unique).len(), ENUS_UNIQUES);
         assert_eq!(catalog.entries(CatalogKind::Rune).len(), ENUS_RUNES);
+    }
+
+    #[test]
+    fn affix_entries_carry_the_catalog_tuning_prisms() {
+        // Upstream AffixInfo.TuningPrisms, copied onto a new preset entry
+        // by AffixManager.AddAffix. Real vendored enUS rows.
+        let catalog = catalog("enUS");
+        let attack_speed = catalog
+            .entries(CatalogKind::Affix)
+            .iter()
+            .find(|entry| entry.id.starts_with("AttackSpeed;AttackSpeed_Greater;"))
+            .unwrap_or_else(|| panic!("the enUS AttackSpeed row"));
+        assert_eq!(attack_speed.tuning_prisms, ["TuningStone_1"]);
+        assert!(catalog
+            .entries(CatalogKind::Aspect)
+            .iter()
+            .all(|entry| entry.tuning_prisms.is_empty()));
     }
 
     #[test]
