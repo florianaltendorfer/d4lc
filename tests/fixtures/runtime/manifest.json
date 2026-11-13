@@ -863,7 +863,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/mobalytics/expected/build_slugified_rotation.json",
-          "sha256": "24e49f4dd7e2d8fff557f4c4bf5ed3b75eb6987708a62e521eb553153ea22ea9"
+          "sha256": "71eb374fe4e51f8af53696c0886906778954d52e5dc5cbda03ad2973cf4bcdfb"
         }
       ],
       "game_ui_language": null,
@@ -975,7 +975,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/mobalytics/source/build_slugified_rotation.json",
-          "sha256": "92ba0e729677a4f9b26b6062a524f8783917c9e89ac957892b5b04b8fe637dff"
+          "sha256": "29e05904586533691e5210e9f0847e2e5d39e64747c47fcbf3a566383e862ba8"
         }
       ],
       "game_ui_language": null,
