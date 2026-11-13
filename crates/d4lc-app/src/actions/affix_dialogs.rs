@@ -162,6 +162,11 @@ fn confirm_set_affix(
     // entry.
     let draft_id = draft.id.clone();
     let mut entry = draft.into_preset_entry();
+    if edit_index < 0 {
+        // A new entry is a manual add like upstream AffixManager.AddAffix,
+        // which copies the catalog prisms (same as `add_affix_slot`).
+        entry.tuning_prisms = catalog_tuning_prisms(state, &draft_id);
+    }
     preserve_entry_metadata_on_edit(&mut entry, edit_index, state);
     let preset_name = selected.ok_or_else(|| "No preset selected.".to_string())?;
     state
@@ -539,14 +544,7 @@ fn add_affix_slot(
         .ok_or_else(|| "No preset selected.".to_string())?;
     let color =
         crate::actions::affix_cmds::default_entry_color(state, d4lc_gui::PresetEntryKind::Affix);
-    // Upstream copies the dialog affix's `AffixInfo.TuningPrisms`; the
-    // port's affix info is the loaded screen catalog row of the same id.
-    let tuning_prisms = state
-        .affix_catalog
-        .as_ref()
-        .and_then(|catalog| catalog.entry(d4lc_rules::CatalogKind::Affix, affix_id))
-        .map(|entry| entry.tuning_prisms.clone())
-        .unwrap_or_default();
+    let tuning_prisms = catalog_tuning_prisms(state, affix_id);
     append_affix_slot_entry(
         &mut state.affix_preset_editor,
         &preset_name,
@@ -561,6 +559,19 @@ fn add_affix_slot(
         .persist_affix_presets_to_config(config_root)
         .map_err(|error| format!("Failed to save affix entry: {error}"))?;
     Ok(())
+}
+
+/// The catalog `TuningPrisms` of an affix id, copied onto a manually added
+/// entry. Upstream AffixManager.AddAffix copies the dialog affix's
+/// `AffixInfo.TuningPrisms`; the port's affix info is the loaded screen
+/// catalog row of the same id. An unknown id (or no catalog) gives none.
+fn catalog_tuning_prisms(state: &AppState, affix_id: &str) -> Vec<String> {
+    state
+        .affix_catalog
+        .as_ref()
+        .and_then(|catalog| catalog.entry(d4lc_rules::CatalogKind::Affix, affix_id))
+        .map(|entry| entry.tuning_prisms.clone())
+        .unwrap_or_default()
 }
 
 /// Advance one sigil's dungeon tier through the upstream cycle and save
@@ -1440,11 +1451,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    #[test]
-    fn add_affix_slot_copies_the_catalog_tuning_prisms() {
-        // Upstream AffixManager.AddAffix: `TuningPrisms =
-        // affixInfo.TuningPrisms.ToList()` on the new entry, so the overlay
-        // can draw the prism hint for a manually added affix.
+    /// The vendored enUS catalog and the id of its AttackSpeed row, whose
+    /// upstream `TuningPrisms` are `["TuningStone_1"]`.
+    fn vendored_enus_catalog_with_attack_speed() -> (d4lc_rules::AffixCatalog, String) {
         let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let workspace = manifest_dir
             .parent()
@@ -1460,6 +1469,15 @@ mod tests {
             .expect("the enUS AttackSpeed row")
             .id
             .clone();
+        (catalog, attack_speed)
+    }
+
+    #[test]
+    fn add_affix_slot_copies_the_catalog_tuning_prisms() {
+        // Upstream AffixManager.AddAffix: `TuningPrisms =
+        // affixInfo.TuningPrisms.ToList()` on the new entry, so the overlay
+        // can draw the prism hint for a manually added affix.
+        let (catalog, attack_speed) = vendored_enus_catalog_with_attack_speed();
 
         let root = temp_config_root("slot-add-prisms");
         let mut state = AppState::default_startup();
@@ -1479,6 +1497,53 @@ mod tests {
             .unwrap()
             .item_affixes;
         assert_eq!(stored[0].tuning_prisms, ["TuningStone_1"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_form_confirmed_new_entry_copies_the_catalog_tuning_prisms() {
+        // The port's second manual add path (SetAffix form Done with edit
+        // index -1) must give the new entry the catalog prisms like
+        // upstream AffixManager.AddAffix (`TuningPrisms =
+        // affixInfo.TuningPrisms.ToList()`), otherwise the matched row
+        // loses the prism hint it showed while unmatched.
+        let (catalog, attack_speed) = vendored_enus_catalog_with_attack_speed();
+        let app = crate::test_window::new_app_window();
+        let root = temp_config_root("form-add-prisms");
+        let mut state = AppState::default_startup();
+        state.affix_preset_editor.create_preset("Test").unwrap();
+        state.affix_catalog = Some(catalog);
+
+        app.set_set_affix_edit_index(-1);
+        app.set_set_affix_entry_id(attack_speed.as_str().into());
+        app.set_set_affix_item_type("helm".into());
+        app.set_set_affix_color("#FF0000".into());
+        super::confirm_set_affix(&app, &mut state, &root).expect("a valid draft confirms");
+
+        let entries = state.affix_preset_editor.selected_preset_entries().unwrap();
+        assert_eq!(entries[0].tuning_prisms, ["TuningStone_1"]);
+        let presets = d4lc_config::load_affix_presets(&root).unwrap();
+        let stored = &presets
+            .iter()
+            .find(|preset| preset.name == "Test")
+            .unwrap()
+            .item_affixes;
+        assert_eq!(stored[0].tuning_prisms, ["TuningStone_1"]);
+
+        // An edit confirm keeps the entry's stored prisms (not the catalog's).
+        let mut edited = entries[0].clone();
+        edited.tuning_prisms = vec!["TuningStone_2".into()];
+        state
+            .affix_preset_editor
+            .edit_entry("Test", edited)
+            .unwrap();
+        app.set_set_affix_edit_index(0);
+        app.set_set_affix_entry_id(attack_speed.as_str().into());
+        app.set_set_affix_item_type("helm".into());
+        app.set_set_affix_color("#00FF00".into());
+        super::confirm_set_affix(&app, &mut state, &root).expect("an edit confirms");
+        let entries = state.affix_preset_editor.selected_preset_entries().unwrap();
+        assert_eq!(entries[0].tuning_prisms, ["TuningStone_2"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 
