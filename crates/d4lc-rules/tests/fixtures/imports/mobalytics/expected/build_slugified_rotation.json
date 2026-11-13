@@ -333,7 +333,7 @@
         39
       ],
       "glyph": "enchanter",
-      "name": "spiritborn-starting-board",
+      "name": "spiritborn-starter-board",
       "rotation": "90°"
     },
     {
@@ -342,7 +342,7 @@
         22
       ],
       "glyph": "abyssal",
-      "name": "warlock-starting-board",
+      "name": "warlock-starter-board",
       "rotation": "0°"
     }
   ],
@@ -355,7 +355,7 @@
             39
           ],
           "glyph": "enchanter",
-          "name": "spiritborn-starting-board",
+          "name": "spiritborn-starter-board",
           "rotation": "90°"
         },
         {
@@ -364,7 +364,7 @@
             22
           ],
           "glyph": "abyssal",
-          "name": "warlock-starting-board",
+          "name": "warlock-starter-board",
           "rotation": "0°"
         }
       ],

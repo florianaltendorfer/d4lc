@@ -68,8 +68,8 @@ fn import_mobalytics_build_variant_supports_slugified_name_fallback_and_rotation
     assert_matches_mobalytics_expected_import_fixture(&result, "build_slugified_rotation.json");
     assert_eq!(result.paragon_boards[0].rotation, "90°");
     assert_eq!(result.paragon_boards[0].active_nodes, vec![20, 39]);
-    assert_eq!(result.paragon_boards[0].name, "spiritborn-starting-board");
-    assert_eq!(result.paragon_boards[1].name, "warlock-starting-board");
+    assert_eq!(result.paragon_boards[0].name, "spiritborn-starter-board");
+    assert_eq!(result.paragon_boards[1].name, "warlock-starter-board");
 }
 
 #[test]
@@ -606,6 +606,48 @@ fn live_slug_state_with_foreign_query_shapes_parses_the_listed_variants() {
         );
     }
     assert_eq!(speed_farm.aspect, ["undying"]);
+}
+
+#[test]
+fn live_starter_board_slugs_keep_their_nodes() {
+    // Upstream a7efa398 ("Fixed paragon board imports") dropped the
+    // `x-starter-board` -> `x-starting-board` renaming: the site's node
+    // slugs carry the board slug as delivered (`warlock-starter-board-x11-y14`
+    // in the live captures), so the renamed board matched no node.
+    let cases = [
+        (
+            "build-by-slug.diablo4state.json",
+            "https://mobalytics.gg/diablo-4/builds/warlock-blazing-scream",
+            "warlock-starter-board",
+        ),
+        (
+            "build-by-id.graphql.json",
+            "https://mobalytics.gg/diablo-4/profile/littlegrief-ic8lxh/builds/a682e939-08d1-41b3-a90d-bb2f51bf8e0d",
+            "sorcerer-starter-board",
+        ),
+    ];
+    for (fixture, url, slug) in cases {
+        let (build, warnings) =
+            parse_mobalytics_graphql_build_with_warnings(&live_fixture(fixture), url, true)
+                .expect("readable")
+                .expect("a document");
+        let warning = format!("No nodes found for paragon board {slug}.");
+        assert!(!warnings.contains(&warning), "{fixture}: {warnings:?}");
+        let starter_boards: Vec<_> = build
+            .variants
+            .iter()
+            .flat_map(|variant| &variant.paragon_boards)
+            .filter(|board| board.name.contains("-start"))
+            .collect();
+        assert!(!starter_boards.is_empty(), "{fixture}");
+        for board in starter_boards {
+            assert_eq!(board.name, slug, "{fixture}");
+            assert!(
+                board.nodes.iter().any(|node| *node),
+                "{fixture}: {slug} nodes"
+            );
+        }
+    }
 }
 
 #[test]

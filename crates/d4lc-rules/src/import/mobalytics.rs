@@ -1665,7 +1665,10 @@ fn mobalytics_collect_paragon_boards(
 ) -> Vec<MobalyticsParagonBoardExport> {
     let mut boards = Vec::new();
     for board in &variant.paragon.boards {
-        let board_name = normalize_mobalytics_board_slug(&board.board.slug);
+        // The board slug as delivered: node slugs carry it verbatim
+        // (`warlock-starter-board-x11-y14`); upstream a7efa398 dropped the
+        // `-starter-board` -> `-starting-board` renaming.
+        let board_name = board.board.slug.clone();
         let rotation = board.rotation.rem_euclid(360);
         let mut active_nodes = Vec::new();
         let has_nodes = variant
@@ -1752,17 +1755,6 @@ fn mobalytics_imported_paragon_board(board: &MobalyticsParagonBoardExport) -> Im
         rotation: degree_rotation_text(board.rotation).to_string(),
         active_nodes: board.active_nodes.clone(),
     }
-}
-
-fn normalize_mobalytics_board_slug(slug: &str) -> String {
-    slug.replace("barbarian-starter-board", "barbarian-starting-board")
-        .replace("druid-starter-board", "druid-starting-board")
-        .replace("necromancer-starter-board", "necromancer-starting-board")
-        .replace("paladin-starter-board", "paladin-starting-board")
-        .replace("rogue-starter-board", "rogue-starting-board")
-        .replace("sorcerer-starter-board", "sorcerer-starting-board")
-        .replace("spiritborn-starter-board", "spiritborn-starting-board")
-        .replace("warlock-starter-board", "warlock-starting-board")
 }
 
 fn select_mobalytics_variant<'a>(
