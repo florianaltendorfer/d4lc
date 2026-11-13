@@ -28,10 +28,19 @@ pub struct TrackedPattern {
     pub pattern: String,
 }
 
+/// `upstream.lock`.
+///
+/// `last_reviewed_*` names the last upstream commit whose behavior the port
+/// fully covers (the parity claim). `source_*` names the upstream commit the
+/// submodule, the vendored assets and the locale catalogues are taken from;
+/// it can be newer while parity work is still open, and falls back to the
+/// reviewed commit when the lock does not name it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpstreamLock {
     pub last_reviewed_commit: String,
     pub last_reviewed_release: String,
+    pub source_commit: String,
+    pub source_release: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,6 +92,10 @@ pub fn upstream_report(root: &Path) -> Result<String, String> {
     output.push_str(&format!(
         "last_reviewed_commit={}\n",
         manifest.upstream_lock.last_reviewed_commit
+    ));
+    output.push_str(&format!(
+        "source_commit={}\n",
+        manifest.upstream_lock.source_commit
     ));
 
     let mut services = 0usize;
@@ -452,12 +465,24 @@ pub fn read_upstream_lock(root: &Path) -> Result<UpstreamLock, String> {
     let path = root.join(UPSTREAM_LOCK);
     let text = fs::read_to_string(&path)
         .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
-    Ok(UpstreamLock {
-        last_reviewed_commit: parse_key_value(&text, "last_reviewed_commit")
-            .unwrap_or_else(|| "UNKNOWN".to_string()),
-        last_reviewed_release: parse_key_value(&text, "last_reviewed_release")
-            .unwrap_or_else(|| "UNKNOWN".to_string()),
-    })
+    Ok(parse_upstream_lock_text(&text))
+}
+
+/// Parse the `upstream.lock` keys; missing reviewed keys read `UNKNOWN`,
+/// missing source keys fall back to the reviewed ones.
+pub fn parse_upstream_lock_text(text: &str) -> UpstreamLock {
+    let last_reviewed_commit =
+        parse_key_value(text, "last_reviewed_commit").unwrap_or_else(|| "UNKNOWN".to_string());
+    let last_reviewed_release =
+        parse_key_value(text, "last_reviewed_release").unwrap_or_else(|| "UNKNOWN".to_string());
+    UpstreamLock {
+        source_commit: parse_key_value(text, "source_commit")
+            .unwrap_or_else(|| last_reviewed_commit.clone()),
+        source_release: parse_key_value(text, "source_release")
+            .unwrap_or_else(|| last_reviewed_release.clone()),
+        last_reviewed_commit,
+        last_reviewed_release,
+    }
 }
 
 pub fn parse_upstream_config(text: &str) -> Result<UpstreamConfig, String> {
@@ -907,6 +932,8 @@ fn upstream_json(config: &UpstreamConfig, upstream_lock: &UpstreamLock) -> Value
         "local_path": config.local_path,
         "last_reviewed_commit": upstream_lock.last_reviewed_commit,
         "last_reviewed_release": upstream_lock.last_reviewed_release,
+        "source_commit": upstream_lock.source_commit,
+        "source_release": upstream_lock.source_release,
     })
 }
 
@@ -1109,6 +1136,75 @@ preset_globs = ["downloads/systempresets/*.zip"]
 
         assert!(report.contains("UPSTREAM_CHANGED=false"));
         remove_dir(&root);
+    }
+
+    /// The submodule, the vendored assets and the locale catalogues can come
+    /// from a newer upstream commit than the last commit whose behavior the
+    /// port fully covers. The generated manifest and provenance headers name
+    /// both, so a refreshed catalog never reads as a parity claim.
+    #[test]
+    fn upstream_manifest_and_provenance_name_the_source_commit_apart_from_the_reviewed_commit() {
+        let root = create_temp_repo("upstream_manifest_names_the_source_commit");
+        create_file(
+            &root.join(UPSTREAM_CONFIG),
+            r#"
+[upstream]
+url = "https://example.invalid/repo.git"
+branch = "master"
+local_path = "upstream/original"
+[critical_files]
+services = ["Service.cs"]
+"#,
+        );
+        create_file(
+            &root.join(UPSTREAM_LOCK),
+            "last_reviewed_commit = \"abc123\"\nlast_reviewed_release = \"v1.2.3\"\nsource_commit = \"def456\"\nsource_release = \"v1.3.0\"\n",
+        );
+        create_file(&root.join("upstream/original/LICENSE"), "mit\n");
+        create_file(&root.join("upstream/original/Service.cs"), "service\n");
+
+        for output in [
+            upstream_manifest_command(&root, None)
+                .unwrap_or_else(|error| panic!("unexpected manifest error: {error}")),
+            upstream_provenance_command(&root, None)
+                .unwrap_or_else(|error| panic!("unexpected provenance error: {error}")),
+        ] {
+            assert!(
+                output.contains("\"last_reviewed_commit\": \"abc123\""),
+                "{output}"
+            );
+            assert!(
+                output.contains("\"last_reviewed_release\": \"v1.2.3\""),
+                "{output}"
+            );
+            assert!(output.contains("\"source_commit\": \"def456\""), "{output}");
+            assert!(
+                output.contains("\"source_release\": \"v1.3.0\""),
+                "{output}"
+            );
+        }
+        let report = upstream_report(&root)
+            .unwrap_or_else(|error| panic!("unexpected report error: {error}"));
+        assert!(report.contains("last_reviewed_commit=abc123\n"), "{report}");
+        assert!(report.contains("source_commit=def456\n"), "{report}");
+        remove_dir(&root);
+    }
+
+    /// A lock without the source keys keeps the old meaning: the reviewed
+    /// commit is also the commit the vendored files come from.
+    #[test]
+    fn upstream_lock_without_source_keys_falls_back_to_the_reviewed_commit() {
+        let lock = parse_upstream_lock_text(
+            "last_reviewed_commit = \"abc123\"\nlast_reviewed_release = \"v1.2.3\"\n",
+        );
+        assert_eq!(lock.source_commit, "abc123");
+        assert_eq!(lock.source_release, "v1.2.3");
+        let lock = parse_upstream_lock_text(
+            "last_reviewed_commit = \"abc123\"\nlast_reviewed_release = \"v1.2.3\"\nsource_commit = \"def456\"\nsource_release = \"v1.3.0\"\n",
+        );
+        assert_eq!(lock.last_reviewed_commit, "abc123");
+        assert_eq!(lock.source_commit, "def456");
+        assert_eq!(lock.source_release, "v1.3.0");
     }
 
     #[test]

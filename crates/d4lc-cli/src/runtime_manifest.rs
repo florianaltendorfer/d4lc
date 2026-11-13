@@ -234,12 +234,19 @@ fn runtime_manifest_entries_are_hash_accurate() {
         "UPSTREAM_ASSET_PARITY_OK=true",
         "the manifest must bind to the line the local asset parity gate prints"
     );
+    // The catalog state is the commit the vendored data was copied at
+    // (`source_commit`), which can be newer than the reviewed parity commit.
     let upstream_lock = read_upstream_lock(&root)
         .unwrap_or_else(|error| panic!("failed to read upstream.lock: {error}"));
     assert_eq!(
         string_field(binding, "upstream_lock_commit"),
-        upstream_lock.last_reviewed_commit.as_str(),
-        "the corpus must bind to the catalog state of the current upstream.lock"
+        upstream_lock.source_commit.as_str(),
+        "the corpus must bind to the catalog state (source_commit) of the current upstream.lock"
+    );
+    assert_eq!(
+        string_field(binding, "upstream_lock_release"),
+        upstream_lock.source_release.as_str(),
+        "the corpus must bind to the catalog release (source_release) of the current upstream.lock"
     );
 }
 
