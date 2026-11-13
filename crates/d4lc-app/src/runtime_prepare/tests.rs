@@ -1253,6 +1253,121 @@ fn controller_list_change_replaces_the_running_templates() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Tuning prism hints of the same recorded ring through the live chain.
+/// Upstream `AffixManager.GetAffix` (AffixManager.cs:530-560 @a52216f5)
+/// returns the matched preset entry, else `affixDefault` whose
+/// `TuningPrisms` are the catalog's (`GetAffixTuningPrismsByIdName`), and
+/// `OverlayHandler.DrawGraphicsAffixes` draws the hints of every detected
+/// row outside the marker-mode gate (OverlayHandler.cs:262-326). So a row
+/// the preset lists shows its entry's prisms (none here), and every other
+/// row shows its catalog row's prisms.
+#[cfg(feature = "leptess-backend")]
+#[test]
+fn a_recorded_tooltip_shows_catalog_prism_hints_on_unmatched_rows() {
+    use d4lc_gui::{PresetEntry, PresetEntryKind};
+
+    let case = RecordedTooltip {
+        file: "mouse-legendary-ring-greater-affixes.png",
+        cursor: (465, 419),
+        item_type: "ring",
+        item_power: Some(900),
+        affixes: &[],
+    };
+    let repo = crate::actions::affix::catalog_repo_root().expect("checkout with assets");
+    let root = recorded_tooltip_root("recorded-prism-hints");
+    let config = resolve_runtime_config(&root, None, None, None).expect("config");
+    let detector = build_prepared_detector(&root, &config).expect("detector");
+    let worker = build_ocr_worker_with_roots(&root, &repo, &config).expect("OCR worker");
+    let mut session = RuntimeSession::new(Some(worker), Duration::ZERO);
+    let (frame, analysis) = read_recorded_tooltip(&mut session, &detector, &repo, &case);
+
+    let catalog = d4lc_rules::AffixCatalog::load(&d4lc_assets::AssetRepository::new(&repo), "enUS")
+        .expect("affix catalog");
+    let catalog_entry = |id: &str| {
+        catalog
+            .entries(d4lc_rules::CatalogKind::Affix)
+            .iter()
+            .find(|entry| entry.id == id || entry.id.split(';').any(|part| part == id))
+            .unwrap_or_else(|| panic!("{id} is not in the affix catalog"))
+            .clone()
+    };
+    let mut state = AppState::default_startup();
+    state.shell.settings.overlay_enabled = true;
+    state.shell.settings.is_tuning_prism_hints_enabled = true;
+    state
+        .affix_preset_editor
+        .create_preset("Ring")
+        .expect("preset");
+    // The wanted entry carries no prisms of its own.
+    state
+        .affix_preset_editor
+        .edit_entry(
+            "Ring",
+            PresetEntry {
+                kind: PresetEntryKind::Affix,
+                id: catalog_entry("AttackSpeed").id,
+                label: None,
+                item_type: Some("ring".to_string()),
+                color: "#0000FF".to_string(),
+                is_any_type: false,
+                is_greater: false,
+                is_implicit: false,
+                is_tempered: false,
+                tuning_prisms: Vec::new(),
+            },
+        )
+        .expect("preset entry");
+    let snapshot = crate::runtime_bridge::live_state::RulesSnapshot::capture(&state, 1);
+    let window = d4lc_core::Rect {
+        x: 0,
+        y: 0,
+        width: frame.width,
+        height: frame.height,
+    };
+    let evaluation = snapshot.evaluate_item(&analysis, Some(window));
+
+    let prisms_of = |row: d4lc_core::AffixRowId| {
+        evaluation
+            .descriptors
+            .iter()
+            .filter(|descriptor| {
+                descriptor.marker_type == d4lc_rules::RuleOverlayMarkerType::TuningPrism
+                    && matches!(
+                        &descriptor.target,
+                        d4lc_rules::RuleOverlayTarget::Affix { row_id: Some(id), .. } if *id == row
+                    )
+            })
+            .count()
+    };
+    let item = analysis.item.as_ref().expect("parsed item");
+    let mut unmatched_rows_with_catalog_prisms = 0;
+    for affix in &item.affixes {
+        let Some(affix_id) = affix.affix_id.as_deref() else {
+            continue;
+        };
+        let expected = if affix_id == catalog_entry("AttackSpeed").id {
+            0
+        } else {
+            let prisms = catalog_entry(affix_id).tuning_prisms.len();
+            if prisms > 0 {
+                unmatched_rows_with_catalog_prisms += 1;
+            }
+            prisms
+        };
+        assert_eq!(
+            prisms_of(affix.row_id),
+            expected,
+            "prism hints of row {:?} ({affix_id})",
+            affix.row_id
+        );
+    }
+    assert!(
+        unmatched_rows_with_catalog_prisms > 0,
+        "the recorded ring needs an unmatched row whose catalog row carries prisms"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// One recorded ring tooltip through the whole chain the live loop runs:
 /// real frame → tooltip detection from the cursor → Tesseract OCR → parse →
 /// rule evaluation against an affix preset (the live loop's

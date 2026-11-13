@@ -112,6 +112,7 @@ fn affix_row_text(view: &d4lc_gui::CurrentItemAffixView) -> AffixRowText<'_> {
         label: Some(view.label.as_str()),
         value_text: view.value_text.as_deref(),
         source_text: view.source_text.as_str(),
+        catalog_tuning_prisms: &view.tuning_prisms,
     }
 }
 

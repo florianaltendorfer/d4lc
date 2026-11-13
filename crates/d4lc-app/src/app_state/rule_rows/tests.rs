@@ -33,6 +33,7 @@ fn apply_three_segment_ring(state: &mut AppState) {
                     is_greater: false,
                     is_implicit: false,
                     is_tempered: false,
+                    tuning_prisms: Vec::new(),
                     matched_by_rule: false,
                 })
                 .collect(),
@@ -226,6 +227,7 @@ fn rows_sharing_a_local_line_index_keep_their_own_geometry() {
         is_greater: false,
         is_implicit: false,
         is_tempered: false,
+        tuning_prisms: Vec::new(),
         matched_by_rule: false,
     };
     let geometry =
@@ -490,6 +492,7 @@ fn rebuild_overlay_descriptor_state_yields_no_affix_descriptors_without_tooltip_
                 is_greater: false,
                 is_implicit: false,
                 is_tempered: false,
+                tuning_prisms: Vec::new(),
                 matched_by_rule: false,
             }],
             affix_row_geometry: Vec::new(),
@@ -549,6 +552,7 @@ fn rebuild_overlay_descriptor_state_marks_all_unmatched_rows_unwanted() {
                 is_greater: false,
                 is_implicit: false,
                 is_tempered: false,
+                tuning_prisms: Vec::new(),
                 matched_by_rule: false,
             }],
             affix_row_geometry: vec![d4lc_gui::CurrentItemAffixRowGeometryView {
@@ -911,6 +915,7 @@ fn rebuild_overlay_descriptor_state_multi_build_evaluates_rows_per_build() {
                     is_greater: false,
                     is_implicit: false,
                     is_tempered: false,
+                    tuning_prisms: Vec::new(),
                     matched_by_rule: false,
                 },
                 d4lc_gui::CurrentItemAffixView {
@@ -922,6 +927,7 @@ fn rebuild_overlay_descriptor_state_multi_build_evaluates_rows_per_build() {
                     is_greater: false,
                     is_implicit: false,
                     is_tempered: false,
+                    tuning_prisms: Vec::new(),
                     matched_by_rule: false,
                 },
                 d4lc_gui::CurrentItemAffixView {
@@ -933,6 +939,7 @@ fn rebuild_overlay_descriptor_state_multi_build_evaluates_rows_per_build() {
                     is_greater: false,
                     is_implicit: false,
                     is_tempered: false,
+                    tuning_prisms: Vec::new(),
                     matched_by_rule: false,
                 },
             ],
@@ -1197,6 +1204,7 @@ fn seed_live_trade_lookup(state: &mut AppState, wanted_value: &str, current_type
         is_greater: false,
         is_implicit: false,
         is_tempered: false,
+        tuning_prisms: Vec::new(),
         matched_by_rule: false,
     }];
 }
@@ -1311,6 +1319,7 @@ fn partially_parsed_item_with_affixes_but_no_type_projects_lookup_marker() {
         is_greater: false,
         is_implicit: false,
         is_tempered: false,
+        tuning_prisms: Vec::new(),
         matched_by_rule: false,
     }];
 
@@ -1355,6 +1364,7 @@ fn partially_parsed_item_with_affixes_but_no_type_matching_nothing_projects_no_m
         is_greater: false,
         is_implicit: false,
         is_tempered: false,
+        tuning_prisms: Vec::new(),
         matched_by_rule: false,
     }];
 

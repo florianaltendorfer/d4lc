@@ -319,6 +319,11 @@ pub struct AffixRowText<'a> {
     pub label: Option<&'a str>,
     pub value_text: Option<&'a str>,
     pub source_text: &'a str,
+    /// The catalog `TuningPrisms` of the row's affix: what an unmatched row
+    /// carries (upstream `AffixManager.GetAffix` returns `affixDefault` with
+    /// `GetAffixTuningPrismsByIdName(affixId)`, AffixManager.cs:530-538), and
+    /// `OverlayHandler.DrawGraphicsAffixes` draws the hints of every row.
+    pub catalog_tuning_prisms: &'a [String],
 }
 
 impl RuleAffixMatch {
@@ -363,9 +368,10 @@ impl RuleAffixMatch {
             is_greater_required: entry.is_some_and(|entry| entry.is_greater),
             is_any_type_required: entry.is_some_and(|entry| entry.is_any_type),
             value_status,
-            tuning_prisms: entry
-                .map(|entry| entry.tuning_prisms.clone())
-                .unwrap_or_default(),
+            tuning_prisms: match entry {
+                Some(entry) => entry.tuning_prisms.clone(),
+                None => text.catalog_tuning_prisms.to_vec(),
+            },
             column_offset,
             source,
         }

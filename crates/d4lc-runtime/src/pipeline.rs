@@ -102,6 +102,11 @@ pub struct CurrentItemAffixSnapshot {
     pub is_greater: bool,
     pub is_implicit: bool,
     pub is_tempered: bool,
+    /// The catalog `TuningPrisms` of the resolved affix row
+    /// ([`d4lc_parse::ItemTooltipAffix::tuning_prisms`]); upstream
+    /// `AffixManager.GetAffix` gives them to a row no preset entry matches
+    /// (`affixDefault`).
+    pub tuning_prisms: Vec<String>,
 }
 
 /// Lightweight runtime-facing projection of parsed item state.
@@ -1025,6 +1030,7 @@ pub(crate) fn current_item_snapshot(
                 is_greater: affix.is_greater_affix,
                 is_implicit: affix.is_implicit,
                 is_tempered: affix.is_tempered,
+                tuning_prisms: affix.tuning_prisms.clone(),
             })
             .collect(),
         affix_row_geometry: item.affix_row_geometry.clone(),
@@ -1459,6 +1465,7 @@ mod tests {
             base_type: Some("Helm".into()),
             item_power: Some(925),
             affixes: vec![CurrentItemAffixSnapshot {
+                tuning_prisms: Vec::new(),
                 row_id: AffixRowId(0),
                 affix_id: Some("Affix_MaxLife".into()),
                 label: "Maximum Life".into(),

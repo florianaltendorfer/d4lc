@@ -526,6 +526,7 @@ mod tests {
                     is_greater: true,
                     is_implicit: false,
                     is_tempered: false,
+                    tuning_prisms: Vec::new(),
                     matched_by_rule: false,
                 }],
                 affix_row_geometry: vec![CurrentItemAffixRowGeometryView {

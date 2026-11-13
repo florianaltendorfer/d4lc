@@ -192,6 +192,10 @@ pub struct CurrentItemAffixView {
     pub is_greater: bool,
     pub is_implicit: bool,
     pub is_tempered: bool,
+    /// The catalog `TuningPrisms` of the resolved affix row; the overlay
+    /// draws them for a row no preset entry matches (upstream
+    /// `AffixManager.GetAffix` `affixDefault`).
+    pub tuning_prisms: Vec<String>,
     pub matched_by_rule: bool,
 }
 
@@ -867,6 +871,7 @@ impl CurrentItemPanelState {
                     is_greater: affix.is_greater_affix,
                     is_implicit: affix.is_implicit,
                     is_tempered: affix.is_tempered,
+                    tuning_prisms: affix.tuning_prisms.clone(),
                     matched_by_rule: affix
                         .affix_id
                         .as_deref()

@@ -30,6 +30,7 @@ pub(super) fn apply_two_row_item_event_with_type(state: &mut AppState, item_type
                     is_greater: false,
                     is_implicit: false,
                     is_tempered: false,
+                    tuning_prisms: Vec::new(),
                     matched_by_rule: false,
                 },
                 d4lc_gui::CurrentItemAffixView {
@@ -41,6 +42,7 @@ pub(super) fn apply_two_row_item_event_with_type(state: &mut AppState, item_type
                     is_greater: false,
                     is_implicit: false,
                     is_tempered: false,
+                    tuning_prisms: Vec::new(),
                     matched_by_rule: false,
                 },
             ],

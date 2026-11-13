@@ -65,6 +65,7 @@ pub(super) fn seed_trade_items() {
                 is_greater: false,
                 is_implicit: false,
                 is_tempered: false,
+                tuning_prisms: Vec::new(),
                 matched_by_rule: false,
             },
             d4lc_gui::CurrentItemAffixView {
@@ -76,6 +77,7 @@ pub(super) fn seed_trade_items() {
                 is_greater: false,
                 is_implicit: false,
                 is_tempered: false,
+                tuning_prisms: Vec::new(),
                 matched_by_rule: false,
             },
         ];
