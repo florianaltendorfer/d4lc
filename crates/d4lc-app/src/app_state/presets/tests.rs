@@ -1152,3 +1152,131 @@ fn canonical_affix_id(key: &str) -> String {
         .id_name
         .clone()
 }
+
+/// A catalog refresh renames composite `IdName`s. Upstream
+/// `AffixManager.ValidateAffixPresets` (AffixManager.cs:929ff @a52216f5,
+/// run at start-up and saved) replaces an affix or unique id that is no
+/// exact `IdName` by the first row with the most `IdNameList` entries
+/// contained in `id.Split(';')`. Aspects are not validated upstream.
+/// Real ids: the stored affix and unique ids are the v5.4.0.0 `IdName`s
+/// that v5.5.0.0 renamed (enUS Affixes/Uniques); the expected targets come
+/// from running upstream's rule over the raw v5.5.0.0 files.
+#[test]
+fn hydrate_replaces_renamed_affix_and_unique_ids_like_validate_affix_presets() {
+    const OLD_ATTACK_SPEED: &str = "AttackSpeed;AttackSpeed_Greater;AttackSpeed_UBERUNIQUE;\
+S04_AttackSpeed;Talisman_Charm_Affix_AttackSpeed;Talisman_Charm_Affix_UNIQUE_AttackSpeed_Higher;\
+Talisman_SealAffix_Normal_AttackSpeed;Tempered_Generic_AttackSpeed_BarbRogue_Tier1;\
+Tempered_Generic_AttackSpeed_BarbRogue_Tier2;Tempered_Generic_AttackSpeed_BarbRogue_Tier3;\
+Tempered_Generic_AttackSpeed_Tier1;Tempered_Generic_AttackSpeed_Tier2;\
+Tempered_Generic_AttackSpeed_Tier3;UBERUNIQUE_AttackSpeed_AndarielsVisage;\
+UBERUNIQUE_AttackSpeed_HeirOfPerdition;UBERUNIQUE_AttackSpeed_RingofStarlessSkies;\
+UBERUNIQUE_AttackSpeed_TyraelsMight;UNIQUE_AttackSpeed_GIGA;UNIQUE_AttackSpeed_HighVariance;\
+UNIQUE_AttackSpeed_Higher;UNIQUE_INHERENT_AttackSpeed;X2_Transfiguration_AttackSpeed";
+    const OLD_EL_DRUIN: &str = "1HSword_Unique_Generic_002;1HSword_Unique_Generic_103";
+    const NEW_EL_DRUIN: &str = "1HSword_Unique_Generic_002;S14_1HSword_Unique_Generic_002";
+
+    let root = preset_persistence_root("hydrate_replaces_renamed_ids");
+    let config_dir = root.join("Config");
+    std::fs::create_dir_all(&config_dir).expect("create Config dir");
+    let file = format!(
+        r##"[
+  {{
+"Name": "Renamed",
+"ItemAffixes": [
+  {{ "Id": "{OLD_ATTACK_SPEED}", "Type": "helm", "Color": {{ "A": 255, "R": 0, "G": 128, "B": 0 }}, "IsGreater": false, "IsImplicit": false, "IsTempered": false }},
+  {{ "Id": "Gone_One;Gone_Two", "Type": "helm", "Color": {{ "A": 255, "R": 0, "G": 128, "B": 0 }}, "IsGreater": false, "IsImplicit": false, "IsTempered": false }}
+],
+"ItemAspects": [
+  {{ "Id": "Gone_Aspect;Legendary_Generic_110_Gone", "Type": "helm", "Color": {{ "A": 255, "R": 0, "G": 128, "B": 0 }}, "IsGreater": false, "IsImplicit": false, "IsTempered": false }}
+],
+"ItemSigils": [],
+"ItemUniques": [
+  {{ "Id": "{OLD_EL_DRUIN}", "Type": "", "Color": {{ "A": 255, "R": 0, "G": 128, "B": 0 }}, "IsGreater": false, "IsImplicit": false, "IsTempered": false }}
+],
+"ItemRunes": []
+  }}
+]"##
+    );
+    std::fs::write(config_dir.join("AffixPresets-v2.json"), file).expect("write preset fixture");
+
+    let mut state = AppState::default_startup();
+    state.hydrate_affix_presets_from_config(&root);
+
+    let reloaded = d4lc_config::load_affix_presets(&root).expect("reload presets");
+    let preset = &reloaded[0];
+    assert_eq!(
+        preset.item_affixes[0].id,
+        canonical_affix_id("AttackSpeed"),
+        "the renamed affix id takes the row with the most shared IdNameList entries"
+    );
+    assert!(preset.item_affixes[0]
+        .id
+        .contains("RuneWord_AttackSpeed_13pct"));
+    assert_eq!(
+        preset.item_affixes[1].id, "Gone_One;Gone_Two",
+        "an id that shares no IdNameList entry stays as stored"
+    );
+    assert_eq!(preset.item_uniques[0].id, NEW_EL_DRUIN);
+    assert_eq!(
+        preset.item_aspects[0].id, "Gone_Aspect;Legendary_Generic_110_Gone",
+        "upstream validates affixes and uniques only"
+    );
+
+    let messages: Vec<&str> = state
+        .logging
+        .messages
+        .iter()
+        .map(|message| message.message.as_str())
+        .collect();
+    assert!(
+        messages.iter().any(|message| {
+            message.contains("Build: \"Renamed\": Affix not found. Replaced \"")
+                && message.contains("X2_Transfiguration_AttackSpeed\".")
+        }),
+        "upstream's replacement message for the affix: {messages:?}"
+    );
+    assert!(
+        messages.iter().any(|message| {
+            message.contains(&format!(
+                "Build: \"Renamed\": Unique not found. Replaced by \"{OLD_EL_DRUIN}\"."
+            ))
+        }),
+        "upstream's replacement message for the unique: {messages:?}"
+    );
+    assert!(
+        messages.iter().any(|message| {
+            message.contains(
+                "Build: \"Renamed\": Affix not found. Replace missing affix or import build again.",
+            )
+        }),
+        "upstream's message for an id without any match: {messages:?}"
+    );
+
+    std::fs::remove_dir_all(&root).expect("clean persistence test root");
+}
+
+/// Upstream's overlap rule on a synthetic catalog state (AffixManager.cs
+/// ValidateAffixPresets loop): the most shared `IdNameList` entries win, a
+/// tie keeps the earlier row, and no shared entry replaces nothing.
+#[test]
+fn best_alias_overlap_follows_validate_affix_presets() {
+    let catalog = d4lc_assets::catalog::IdentityCatalog::from_items(
+        &[
+            serde_json::json!({ "IdName": "A;Q", "IdNameList": ["A", "Q"], "IdSnoList": ["1", "2"] }),
+            serde_json::json!({ "IdName": "B;Q", "IdNameList": ["B", "Q"], "IdSnoList": ["3", "4"] }),
+            serde_json::json!({
+                "IdName": "B;C;New",
+                "IdNameList": ["B", "C", "New"],
+                "IdSnoList": ["5", "6", "7"]
+            }),
+        ],
+        "DescriptionClean",
+    );
+    assert_eq!(best_alias_overlap(&catalog, "B;C;Old"), Some("B;C;New"));
+    assert_eq!(
+        best_alias_overlap(&catalog, "A;B"),
+        Some("A;Q"),
+        "a tie keeps the first row in catalog order"
+    );
+    assert_eq!(best_alias_overlap(&catalog, "Nothing;Shared"), None);
+}
