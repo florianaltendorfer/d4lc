@@ -1186,6 +1186,64 @@ where
     Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
+/// Upstream `D4Companion.Helpers.BoolConverter`, which `ParseJsonBuild`
+/// applies to every bool: `true`/`false`; a string that `bool.TryParse`
+/// reads (case-insensitive, surrounding white space and NULs ignored), a
+/// blank string (false) or `"1"` (true); any number (non-zero is true);
+/// `null` (false). Anything else does not read.
+fn upstream_bool<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error;
+    match Value::deserialize(deserializer)? {
+        Value::Bool(value) => Ok(value),
+        Value::Null => Ok(false),
+        Value::Number(number) => Ok(match number.as_i64() {
+            Some(integer) => integer != 0,
+            None => number.as_f64().is_some_and(|float| float != 0.0),
+        }),
+        Value::String(text) => {
+            let trimmed = text.trim_matches(|c: char| c.is_whitespace() || c == '\0');
+            if trimmed.eq_ignore_ascii_case("true") {
+                Ok(true)
+            } else if trimmed.eq_ignore_ascii_case("false") || text.trim().is_empty() {
+                Ok(false)
+            } else if text == "1" {
+                Ok(true)
+            } else {
+                Err(D::Error::custom(format!("'{text}' is not a boolean")))
+            }
+        }
+        other => Err(D::Error::custom(format!("{other} is not a boolean"))),
+    }
+}
+
+/// Upstream `D4Companion.Helpers.IntConverter`, which `ParseJsonBuild`
+/// applies to every int: `true`/`false` (1/0); a string that `int.TryParse`
+/// reads (surrounding ASCII white space and a sign allowed), any other
+/// string 0; an integral number in `i32` range (`GetInt32` throws on a
+/// fraction or overflow); `null` 0. Anything else does not read.
+fn upstream_int<'de, D>(deserializer: D) -> Result<i32, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error;
+    match Value::deserialize(deserializer)? {
+        Value::Bool(value) => Ok(i32::from(value)),
+        Value::Null => Ok(0),
+        Value::String(text) => Ok(text
+            .trim_matches(|c: char| matches!(c, '\u{9}'..='\u{d}' | ' '))
+            .parse::<i32>()
+            .unwrap_or(0)),
+        Value::Number(number) => number
+            .as_i64()
+            .and_then(|integer| i32::try_from(integer).ok())
+            .ok_or_else(|| D::Error::custom(format!("{number} is not a 32-bit integer"))),
+        other => Err(D::Error::custom(format!("{other} is not an integer"))),
+    }
+}
+
 /// A list whose `null` entries are skipped: Mobalytics marks an empty
 /// gear-stat position with `null` (live 2026-10); a `null` list is empty.
 fn null_list<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
@@ -1307,7 +1365,7 @@ struct MobalyticsModifiersJson {
 #[derive(Debug, Clone, Deserialize)]
 struct MobalyticsGearStatJson {
     id: String,
-    #[serde(default, deserialize_with = "null_as_default", rename = "isGreater")]
+    #[serde(default, deserialize_with = "upstream_bool", rename = "isGreater")]
     is_greater: bool,
 }
 
@@ -1338,6 +1396,7 @@ struct MobalyticsParagonNodeJson {
 
 #[derive(Debug, Clone, Deserialize)]
 struct MobalyticsParagonBoardJson {
+    #[serde(default, deserialize_with = "upstream_int")]
     rotation: i32,
     board: MobalyticsParagonBoardRefJson,
     glyph: Option<MobalyticsParagonGlyphRefJson>,

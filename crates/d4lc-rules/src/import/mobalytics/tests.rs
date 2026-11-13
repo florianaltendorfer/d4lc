@@ -777,6 +777,125 @@ fn slug_flow_tolerates_mixed_query_shapes() {
 }
 
 #[test]
+fn build_document_reads_bools_and_ints_like_upstreams_converters() {
+    // ParseJsonBuild deserializes with D4Companion.Helpers.BoolConverter and
+    // IntConverter (unchanged since the pin): string, number and null forms
+    // are accepted, a missing rotation is 0. Synthetic GraphQL body built
+    // from those converters, not a provider capture.
+    let document = serde_json::json!({
+        "id": "lenient",
+        "data": {
+            "name": "Lenient",
+            "buildVariants": { "values": [{
+                "id": "v1",
+                "genericBuilder": { "slots": [{
+                    "gameSlotSlug": "helm",
+                    "gameEntity": { "slug": "helm", "type": "items", "modifiers": { "gearStats": [
+                        { "id": "a", "isGreater": "True" },
+                        { "id": "b", "isGreater": " false " },
+                        { "id": "c", "isGreater": "1" },
+                        { "id": "d", "isGreater": "" },
+                        { "id": "e", "isGreater": 2 },
+                        { "id": "f", "isGreater": 0 },
+                        { "id": "g", "isGreater": 0.5 },
+                        { "id": "h", "isGreater": null },
+                        { "id": "i", "isGreater": true }
+                    ] } }
+                }] },
+                "paragon": { "nodes": [], "boards": [
+                    { "rotation": "90", "board": { "slug": "b1" } },
+                    { "rotation": " 270 ", "board": { "slug": "b2" } },
+                    { "board": { "slug": "b3" } },
+                    { "rotation": null, "board": { "slug": "b4" } },
+                    { "rotation": "abc", "board": { "slug": "b5" } },
+                    { "rotation": false, "board": { "slug": "b6" } },
+                    { "rotation": 450, "board": { "slug": "b7" } }
+                ] }
+            }] }
+        }
+    });
+    let body = serde_json::json!({ "data": { "game": { "documents": {
+        "userGeneratedDocumentById": { "data": document }
+    } } } })
+    .to_string();
+    let build = parse_mobalytics_graphql_build(&body, SLUG_URL, true)
+        .expect("readable")
+        .expect("a document");
+    let variant = &build.variants[0];
+    let greater: Vec<(&str, bool)> = variant
+        .helm
+        .iter()
+        .map(|affix| (affix.affix_text.as_str(), affix.is_greater))
+        .collect();
+    assert_eq!(
+        greater,
+        [
+            ("a", true),
+            ("b", false),
+            ("c", true),
+            ("d", false),
+            ("e", true),
+            ("f", false),
+            ("g", true),
+            ("h", false),
+            ("i", true)
+        ]
+    );
+    let rotations: Vec<(&str, &str)> = variant
+        .paragon_boards
+        .iter()
+        .map(|board| (board.name.as_str(), board.rotation.as_str()))
+        .collect();
+    assert_eq!(
+        rotations,
+        [
+            ("b1", "90°"),
+            ("b2", "270°"),
+            ("b3", "0°"),
+            ("b4", "0°"),
+            ("b5", "0°"),
+            ("b6", "0°"),
+            ("b7", "90°")
+        ]
+    );
+}
+
+#[test]
+fn build_document_rejects_values_upstreams_converters_reject() {
+    // BoolConverter throws on any other string; IntConverter's GetInt32
+    // throws on a fraction. The by-id body is then unreadable.
+    for (field, value) in [
+        ("isGreater", serde_json::json!("yes")),
+        ("isGreater", serde_json::json!([true])),
+        ("rotation", serde_json::json!(90.5)),
+        ("rotation", serde_json::json!({ "deg": 90 })),
+    ] {
+        let mut stat = serde_json::json!({ "id": "a" });
+        let mut board = serde_json::json!({ "rotation": 0, "board": { "slug": "b1" } });
+        if field == "isGreater" {
+            stat[field] = value.clone();
+        } else {
+            board[field] = value.clone();
+        }
+        let body = serde_json::json!({ "data": { "game": { "documents": {
+            "userGeneratedDocumentById": { "data": {
+                "id": "strict",
+                "data": { "name": "Strict", "buildVariants": { "values": [{
+                    "id": "v1",
+                    "genericBuilder": { "slots": [{ "gameSlotSlug": "helm",
+                        "gameEntity": { "slug": "helm", "modifiers": { "gearStats": [stat] } } }] },
+                    "paragon": { "nodes": [], "boards": [board] }
+                }] } }
+            } }
+        } } } })
+        .to_string();
+        let error = parse_mobalytics_graphql_build(&body, SLUG_URL, true)
+            .expect_err(&format!("{field}: {value} must not read"));
+        assert!(error.contains("could not be read"), "{error}");
+    }
+}
+
+#[test]
 fn an_unreadable_by_id_document_is_an_error_not_a_missing_document() {
     let body = r#"{"data":{"game":{"documents":{"userGeneratedDocumentById":{"error":null,"data":{"id":7}}}}}}"#;
     let error = parse_mobalytics_graphql_build(body, "https://mobalytics.gg/x", true)
