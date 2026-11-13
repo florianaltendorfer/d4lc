@@ -286,8 +286,10 @@ the lock), and the other `v5.5.0.0` changes (Mobalytics and InfinityBuilds
 import fixes, the Set Affix "On Any Item" switch, the dashboard) are ported;
 the reviewed commit moves to `v5.5.0.0` once that port has been reviewed.
 The dashboard is ported for X11: its thumbnails read the game's X11 client
-window, so covered parts of the game window and a game without an X11 window
-(native Wayland) cannot be shown.
+window, so covered parts of the game window, parts outside the screen (shown
+black) and a game without an X11 window (native Wayland) cannot be shown.
+While the game window is minimised or on another workspace the thumbnails stay
+open with their last image and resume when it is visible again.
 Imported assets are hashed in
 [`assets/provenance/asset-manifest.json`](assets/provenance/asset-manifest.json).
 

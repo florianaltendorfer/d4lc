@@ -193,3 +193,70 @@ fn destination_values_are_screen_pixels_without_dpi_conversion() {
     );
     assert_eq!(thumbnail.opacity(), 255);
 }
+
+// X11 GetImage needs the requested rectangle on screen (BadMatch
+// otherwise), unlike DWM, which reads the whole redirected window.
+
+#[test]
+fn the_readable_part_is_the_source_inside_the_screen() {
+    let source = Rect {
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 100,
+    };
+    // Game window at screen (1180, 100) on a 1280x720 screen: its first 100
+    // columns are on screen.
+    assert_eq!(
+        onscreen_source_part(source, (1180, 100), (1280, 720)),
+        Some(Rect {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+        })
+    );
+    // Window above-left of the screen: only the bottom-right part.
+    assert_eq!(
+        onscreen_source_part(source, (-150, -40), (1280, 720)),
+        Some(Rect {
+            x: 150,
+            y: 40,
+            width: 50,
+            height: 60,
+        })
+    );
+    // Fully on screen: unchanged.
+    assert_eq!(
+        onscreen_source_part(source, (10, 10), (1280, 720)),
+        Some(source)
+    );
+    // Fully off screen: nothing readable.
+    assert_eq!(onscreen_source_part(source, (1280, 0), (1280, 720)), None);
+}
+
+#[test]
+fn an_unreadable_part_of_the_source_stays_black() {
+    let source = Rect {
+        x: 10,
+        y: 20,
+        width: 4,
+        height: 2,
+    };
+    let part = Rect {
+        x: 12,
+        y: 20,
+        width: 2,
+        height: 2,
+    };
+    let part_pixels = frame(2, 2, |x, y| [1 + x as u8, 10 + y as u8, 100, 0]);
+    let embedded = embed_source_part(&part_pixels, part, source);
+    let expected = frame(4, 2, |x, y| {
+        if x >= 2 {
+            [1 + (x - 2) as u8, 10 + y as u8, 100, 0]
+        } else {
+            [0, 0, 0, 0]
+        }
+    });
+    assert_eq!(embedded, expected);
+}

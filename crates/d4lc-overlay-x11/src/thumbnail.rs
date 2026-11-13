@@ -20,8 +20,16 @@
 //! - the window is click-through (empty input shape), unlike upstream's
 //!   WPF window, so a thumbnail never takes the game's input.
 //!
+//! Window states (upstream's DWM windows stay open until the overlay is
+//! turned off): while the game window is not viewable (minimised, another
+//! workspace) X11 cannot read it, so the thumbnails pause with their last
+//! frame and repaint once it is viewable again; they stop on their own only
+//! when the game window no longer exists, the X11 connection fails, or the
+//! viewable window stays unreadable (`READ_FAILURE_LIMIT` in the backend).
+//!
 //! Limits recorded for the owner: X11 cannot read the parts of the game
-//! window another window covers (DWM can), and the frame of a decorated
+//! window another window covers (DWM can) or the parts outside the screen
+//! (`onscreen_source_part`; they show black), and the frame of a decorated
 //! game window belongs to the window manager, so the source is relative to
 //! the client area. Wayland has no window-relative capture or positioned
 //! windows for a client; there the overlay reports that it needs X11.
@@ -83,6 +91,64 @@ pub fn clip_source_rect(source: Rect, window: (u32, u32)) -> Option<Rect> {
         width: u32::try_from(right - left).ok()?,
         height: u32::try_from(bottom - top).ok()?,
     })
+}
+
+/// The part of `source` (window-relative) that is on the screen, for a game
+/// window whose top-left corner is at `window_origin` on a screen of
+/// `screen` (width, height). X11 `GetImage` refuses (BadMatch) a rectangle
+/// that is not fully on screen. `None` when nothing of it is on screen.
+pub fn onscreen_source_part(
+    source: Rect,
+    window_origin: (i32, i32),
+    screen: (u32, u32),
+) -> Option<Rect> {
+    let screen_in_window = Rect {
+        x: window_origin.0.checked_neg()?,
+        y: window_origin.1.checked_neg()?,
+        width: screen.0,
+        height: screen.1,
+    };
+    let left = i64::from(source.x).max(i64::from(screen_in_window.x));
+    let top = i64::from(source.y).max(i64::from(screen_in_window.y));
+    let right = (i64::from(source.x) + i64::from(source.width))
+        .min(i64::from(screen_in_window.x) + i64::from(screen_in_window.width));
+    let bottom = (i64::from(source.y) + i64::from(source.height))
+        .min(i64::from(screen_in_window.y) + i64::from(screen_in_window.height));
+    if right <= left || bottom <= top {
+        return None;
+    }
+    Some(Rect {
+        x: i32::try_from(left).ok()?,
+        y: i32::try_from(top).ok()?,
+        width: u32::try_from(right - left).ok()?,
+        height: u32::try_from(bottom - top).ok()?,
+    })
+}
+
+/// Place the packed 4-byte pixels of `part` (a rectangle inside `source`,
+/// both window-relative) into a `source`-sized image; the rest is black.
+pub fn embed_source_part(part_pixels: &[u8], part: Rect, source: Rect) -> Vec<u8> {
+    let source_width = source.width as usize;
+    let mut out = vec![0u8; source_width * source.height as usize * 4];
+    let (Ok(dx), Ok(dy)) = (
+        usize::try_from(i64::from(part.x) - i64::from(source.x)),
+        usize::try_from(i64::from(part.y) - i64::from(source.y)),
+    ) else {
+        return out;
+    };
+    let part_width = part.width as usize;
+    if dx + part_width > source_width || dy + part.height as usize > source.height as usize {
+        return out;
+    }
+    for row in 0..part.height as usize {
+        let from = row * part_width * 4;
+        let Some(line) = part_pixels.get(from..from + part_width * 4) else {
+            break;
+        };
+        let to = ((dy + row) * source_width + dx) * 4;
+        out[to..to + part_width * 4].copy_from_slice(line);
+    }
+    out
 }
 
 /// Scale a BGRA/BGRX source image (`source_width` x `source_height`, rows

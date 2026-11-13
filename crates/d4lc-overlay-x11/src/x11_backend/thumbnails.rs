@@ -4,23 +4,29 @@
 //! the windows.
 
 use super::{find_argb_visual, try_set_always_on_top};
-use crate::thumbnail::{clip_source_rect, compose_thumbnail, DashboardThumbnail};
+use crate::thumbnail::{
+    clip_source_rect, compose_thumbnail, embed_source_part, onscreen_source_part,
+    DashboardThumbnail,
+};
 use d4lc_core::Rect;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::shape::{ConnectionExt as ShapeConnectionExt, SK, SO};
 use x11rb::protocol::xproto::{
     AtomEnum, ClipOrdering, ConnectionExt, CreateGCAux, CreateWindowAux, ImageFormat, ImageOrder,
-    PropMode, WindowClass,
+    MapState, PropMode, WindowClass,
 };
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as WrapperConnectionExt;
 
 /// Called once when the thumbnails stop on their own (game window gone,
-/// X11 error); never for a stop the owner requested.
+/// X11 connection failure, the viewable game window unreadable for
+/// `READ_FAILURE_LIMIT`); never for a stop the owner requested. A game
+/// window that is not viewable (minimised, another workspace) only pauses
+/// the thumbnails.
 pub type ThumbnailStopCallback = Box<dyn FnOnce(String) + Send>;
 
 /// The running thumbnails. Dropping it closes every thumbnail window.
@@ -256,6 +262,31 @@ fn create_window(
     Ok((window, gc))
 }
 
+/// How long a viewable game window may stay unreadable (one X11 read error
+/// after another) before the thumbnails stop and report it. Single errors
+/// happen when the window moves or resizes between the checks and the read.
+const READ_FAILURE_LIMIT: Duration = Duration::from_secs(3);
+
+/// Why one refresh did not paint every thumbnail.
+enum RefreshError {
+    /// Stop the thumbnails with this reason.
+    Stop(String),
+    /// The game window exists and is viewable but could not be read.
+    Unreadable(String),
+}
+
+/// What the game window allows this refresh.
+enum GameWindowState {
+    /// Viewable: window size, its origin on the screen and the screen size.
+    Viewable {
+        size: (u32, u32),
+        origin: (i32, i32),
+        screen: (u32, u32),
+    },
+    /// Exists but is not viewable (unmapped or an ancestor is unmapped).
+    NotViewable,
+}
+
 /// Refresh until a stop is requested; returns the reason of a stop on its
 /// own.
 fn refresh_loop(
@@ -265,19 +296,19 @@ fn refresh_loop(
     refresh: Duration,
     stop: &AtomicBool,
 ) -> Option<String> {
+    let mut unreadable_since: Option<Instant> = None;
     while !stop.load(Ordering::SeqCst) {
-        let geometry = match conn.get_geometry(game_window).map(|cookie| cookie.reply()) {
-            Ok(Ok(geometry)) => geometry,
-            Ok(Err(error)) => return Some(format!("the game window closed ({error})")),
-            Err(error) => return Some(format!("the X11 connection failed: {error}")),
-        };
-        let window_size = (u32::from(geometry.width), u32::from(geometry.height));
-        for entry in windows {
-            if let Err(error) = refresh_one(conn, game_window, window_size, entry) {
-                if stop.load(Ordering::SeqCst) {
-                    return None;
+        match refresh_all(conn, game_window, windows) {
+            Ok(()) => unreadable_since = None,
+            Err(RefreshError::Stop(reason)) => {
+                return (!stop.load(Ordering::SeqCst)).then_some(reason);
+            }
+            Err(RefreshError::Unreadable(reason)) => {
+                let since = *unreadable_since.get_or_insert_with(Instant::now);
+                if since.elapsed() >= READ_FAILURE_LIMIT {
+                    return (!stop.load(Ordering::SeqCst))
+                        .then(|| format!("the game window could not be read ({reason})"));
                 }
-                return Some(error);
             }
         }
         if let Err(error) = conn.flush() {
@@ -288,17 +319,105 @@ fn refresh_loop(
     None
 }
 
+/// One refresh of every thumbnail; a game window that is not viewable
+/// leaves the thumbnails unchanged (paused).
+fn refresh_all(
+    conn: &RustConnection,
+    game_window: u32,
+    windows: &[ThumbnailWindow],
+) -> Result<(), RefreshError> {
+    let GameWindowState::Viewable {
+        size,
+        origin,
+        screen,
+    } = game_window_state(conn, game_window)?
+    else {
+        return Ok(());
+    };
+    for entry in windows {
+        match refresh_one(conn, game_window, size, origin, screen, entry) {
+            Ok(()) => {}
+            Err(ReadError::Connection(reason)) => return Err(RefreshError::Stop(reason)),
+            Err(ReadError::Format(reason)) => return Err(RefreshError::Stop(reason)),
+            Err(ReadError::X11(reason)) => {
+                // Tell a closed or just minimised window from a read that
+                // failed on a viewable one.
+                return match game_window_state(conn, game_window)? {
+                    GameWindowState::NotViewable => Ok(()),
+                    GameWindowState::Viewable { .. } => Err(RefreshError::Unreadable(reason)),
+                };
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether the game window still exists and can be read now.
+fn game_window_state(
+    conn: &RustConnection,
+    game_window: u32,
+) -> Result<GameWindowState, RefreshError> {
+    let connection = |error: x11rb::errors::ConnectionError| {
+        RefreshError::Stop(format!("the X11 connection failed: {error}"))
+    };
+    let reply_error = |error: x11rb::errors::ReplyError| match error {
+        x11rb::errors::ReplyError::X11Error(error) => {
+            RefreshError::Stop(format!("the game window closed ({error:?})"))
+        }
+        x11rb::errors::ReplyError::ConnectionError(error) => {
+            RefreshError::Stop(format!("the X11 connection failed: {error}"))
+        }
+    };
+    let attributes = conn
+        .get_window_attributes(game_window)
+        .map_err(connection)?
+        .reply()
+        .map_err(reply_error)?;
+    if attributes.map_state != MapState::VIEWABLE {
+        return Ok(GameWindowState::NotViewable);
+    }
+    let geometry = conn
+        .get_geometry(game_window)
+        .map_err(connection)?
+        .reply()
+        .map_err(reply_error)?;
+    let origin = conn
+        .translate_coordinates(game_window, geometry.root, 0, 0)
+        .map_err(connection)?
+        .reply()
+        .map_err(reply_error)?;
+    let root = conn
+        .get_geometry(geometry.root)
+        .map_err(connection)?
+        .reply()
+        .map_err(|error| RefreshError::Stop(format!("the X11 screen is not available: {error}")))?;
+    Ok(GameWindowState::Viewable {
+        size: (u32::from(geometry.width), u32::from(geometry.height)),
+        origin: (i32::from(origin.dst_x), i32::from(origin.dst_y)),
+        screen: (u32::from(root.width), u32::from(root.height)),
+    })
+}
+
 fn refresh_one(
     conn: &RustConnection,
     game_window: u32,
     window_size: (u32, u32),
+    window_origin: (i32, i32),
+    screen: (u32, u32),
     entry: &ThumbnailWindow,
-) -> Result<(), String> {
+) -> Result<(), ReadError> {
     let width = u32::from(entry.width);
     let height = u32::from(entry.height);
     let pixels = match clip_source_rect(entry.thumbnail.source(), window_size) {
         Some(source) => {
-            let image = read_source(conn, game_window, source)?;
+            // Only the on-screen part can be read; the rest stays black.
+            let image = match onscreen_source_part(source, window_origin, screen) {
+                Some(part) if part == source => read_source(conn, game_window, source)?,
+                Some(part) => {
+                    embed_source_part(&read_source(conn, game_window, part)?, part, source)
+                }
+                None => embed_source_part(&[], source, source),
+            };
             compose_thumbnail(
                 &image,
                 source.width,
@@ -311,20 +430,34 @@ fn refresh_one(
         // Nothing of the source is inside the game window: transparent.
         None => vec![0; (width as usize) * (height as usize)],
     };
-    put_pixels(conn, entry, &pixels)
+    put_pixels(conn, entry, &pixels).map_err(ReadError::Connection)
+}
+
+/// Why reading the game window failed.
+enum ReadError {
+    /// The X11 connection is gone.
+    Connection(String),
+    /// The server refused the read (window gone, unmapped, moved).
+    X11(String),
+    /// The game window's pixels are in a format the port cannot read.
+    Format(String),
 }
 
 /// The source rectangle as packed 4-byte BGRX pixels.
-fn read_source(conn: &RustConnection, game_window: u32, source: Rect) -> Result<Vec<u8>, String> {
+fn read_source(
+    conn: &RustConnection,
+    game_window: u32,
+    source: Rect,
+) -> Result<Vec<u8>, ReadError> {
     let (Ok(x), Ok(y), Ok(width), Ok(height)) = (
         i16::try_from(source.x),
         i16::try_from(source.y),
         u16::try_from(source.width),
         u16::try_from(source.height),
     ) else {
-        return Err(format!(
+        return Err(ReadError::Format(format!(
             "the source rectangle {source:?} is outside the X11 range"
-        ));
+        )));
     };
     let reply = conn
         .get_image(
@@ -336,19 +469,26 @@ fn read_source(conn: &RustConnection, game_window: u32, source: Rect) -> Result<
             height,
             u32::MAX,
         )
-        .map_err(|error| format!("the X11 connection failed: {error}"))?
+        .map_err(|error| ReadError::Connection(format!("the X11 connection failed: {error}")))?
         .reply()
-        .map_err(|error| format!("the game window closed ({error})"))?;
+        .map_err(|error| match error {
+            x11rb::errors::ReplyError::X11Error(error) => {
+                ReadError::X11(format!("GetImage: {:?} error", error.error_kind))
+            }
+            x11rb::errors::ReplyError::ConnectionError(error) => {
+                ReadError::Connection(format!("the X11 connection failed: {error}"))
+            }
+        })?;
     let pixels = usize::from(width) * usize::from(height);
     let lsb_first = conn.setup().image_byte_order == ImageOrder::LSB_FIRST;
     if reply.data.len() != pixels * 4 || !(reply.depth == 24 || reply.depth == 32) || !lsb_first {
-        return Err(format!(
+        return Err(ReadError::Format(format!(
             "unsupported game window pixel format (depth {}, {} bytes for {}x{})",
             reply.depth,
             reply.data.len(),
             width,
             height
-        ));
+        )));
     }
     Ok(reply.data)
 }

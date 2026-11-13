@@ -42,7 +42,10 @@ pub use render::{
     build_descriptor_render_ops, build_render_ops, color_pixel, overlay_color_pixel,
     text_wrap_policy, RenderPlan,
 };
-pub use thumbnail::{clip_source_rect, compose_thumbnail, DashboardThumbnail};
+pub use thumbnail::{
+    clip_source_rect, compose_thumbnail, embed_source_part, onscreen_source_part,
+    DashboardThumbnail,
+};
 #[cfg(feature = "real-x11")]
 pub use x11_backend::thumbnails::{
     start_dashboard_thumbnails, DashboardThumbnails, ThumbnailStopCallback,
