@@ -3,7 +3,7 @@
 # Source sha256: 5a709d909eaed46b5c751dee9248c9bb0fdab0dc3dd11d4922b77b6e8bc46b8b
 # Upstream: d508a473515fb6239a93a7a1a146b7ad007f01b1 (v5.4.0.0)
 # Port translations: crates/d4lc-app/translations/port/zh-CN.po
-# Port translations sha256: 03efaf2821ee194a902830297be2e4ac20d7d93ef0a68ca3959f707f1cd96205
+# Port translations sha256: 501a2022534dd3977d827289c099b2b9ffbb47456e3d1a1fae8043fe6ad14662
 msgid ""
 msgstr ""
 "Project-Id-Version: d4lc-app\n"
@@ -948,6 +948,10 @@ msgid "Affix Presets"
 msgstr "词缀预设"
 
 #. d4lc translation, not from upstream
+msgid "Affix can be placed on any item."
+msgstr "词缀可出现在任意物品上。"
+
+#. d4lc translation, not from upstream
 msgid "Affix config"
 msgstr "词缀设置"
 
@@ -1550,6 +1554,10 @@ msgstr "不是此网站的有效Build链接。"
 #. d4lc translation, not from upstream
 msgid "OK"
 msgstr "确定"
+
+#. d4lc translation, not from upstream
+msgid "On Any Item"
+msgstr "任意物品"
 
 #. d4lc translation, not from upstream
 msgid "Open colors config"

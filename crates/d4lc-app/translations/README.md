@@ -47,7 +47,7 @@ selected language renders in English, as upstream does.
 | en-US   | 191                   | 191        |
 | es-ES   | 191                   | 179        |
 | fr-FR   | 191                   | 104        |
-| zh-CN   | 515                   | 515        |
+| zh-CN   | 517                   | 517        |
 
 The importer prints the current counts.
 

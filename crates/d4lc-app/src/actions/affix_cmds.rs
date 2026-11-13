@@ -438,8 +438,8 @@ pub fn handle_open_set_preset_name(app: &AppWindow, state: &mut AppState) {
 }
 
 /// Seed the SetAffix dialog's host-projected model: the ten per-slot entry
-/// counters and the stored minimal value of the affix the dialog edits
-/// (`d4lc_gui::affix::set_affix_dialog_seed`).
+/// counters, the stored minimal value and the "On Any Item" switch of the
+/// affix the dialog edits (`d4lc_gui::affix::set_affix_dialog_seed`).
 ///
 /// Called when the dialog opens and after every confirmed per-slot add, so
 /// the slot captions track the preset's entries (upstream binds them to the
@@ -458,6 +458,8 @@ pub(crate) fn seed_set_affix_dialog_model(app: &AppWindow, state: &AppState) {
         .map(|count| *count as i32)
         .collect();
     app.set_set_affix_slot_counters(ModelRc::new(VecModel::from(counters)));
+    app.set_set_affix_on_any_item(seed.on_any_item.is_on);
+    app.set_set_affix_on_any_item_enabled(seed.on_any_item.enabled);
     // The upstream `NumericUpDown` renders with `StringFormat="N1"`
     // (SetAffixView.xaml:107-112): one decimal, which round-trips through
     // the dialog's clamp-on-edit path.

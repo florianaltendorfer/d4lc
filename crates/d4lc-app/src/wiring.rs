@@ -868,6 +868,26 @@ fn wire_affix_config_dialog_channels(
     let weak = app_weak.clone();
     let state_clone = Arc::clone(app_state);
     let config_root = root.to_path_buf();
+    app.on_set_affix_on_any_item_toggled(move |value| {
+        if let Some(app) = upgrade_app(&weak) {
+            let mut state = lock_state(&state_clone);
+            let affix_id = app.get_set_affix_entry_id().to_string();
+            match actions::affix_dialogs::handle_set_affix_on_any_item(
+                &app,
+                &mut state,
+                &config_root,
+                &affix_id,
+                value,
+            ) {
+                Ok(()) => actions::affix_cmds::seed_set_affix_dialog_model(&app, &state),
+                Err(error) => actions::dialogs::set_error(&app, &mut state, error),
+            }
+        }
+    });
+
+    let weak = app_weak.clone();
+    let state_clone = Arc::clone(app_state);
+    let config_root = root.to_path_buf();
     app.on_minimal_affix_value_edited(move |text| {
         if let Some(app) = upgrade_app(&weak) {
             let mut state = lock_state(&state_clone);

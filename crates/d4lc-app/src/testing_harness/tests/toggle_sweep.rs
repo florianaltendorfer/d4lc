@@ -29,7 +29,7 @@ struct ToggleRow {
 /// data-driven label would fall outside the scan) cannot be
 /// enumerated. Every listed row is reachable and exercised by the
 /// named scenario.
-const TOGGLE_SWEEP_TABLE: [ToggleRow; 48] = [
+const TOGGLE_SWEEP_TABLE: [ToggleRow; 49] = [
     ToggleRow {
         label: "Debug Mode",
         source: "ui/screens/settings_screen.slint",
@@ -135,6 +135,13 @@ const TOGGLE_SWEEP_TABLE: [ToggleRow; 48] = [
         surface: "SetAffix dialog draft, Apply persists",
         scenario: "set-affix",
         persistence: "session preset-entry flag (no config write exists for entries)",
+    },
+    ToggleRow {
+        label: "On Any Item",
+        source: "ui/dialogs/set_affix_dialog.slint",
+        surface: "SetAffix dialog, write-through (upstream ac69bb36)",
+        scenario: "affix-family-config-toggles",
+        persistence: "Config/AffixPresets-v2.json IsAnyType of every entry of the edited affix",
     },
     ToggleRow {
         label: "Enable overlay",
@@ -1693,6 +1700,57 @@ fn affix_family_config_toggles_scenario(client: &McpClient, window: McpHandle, r
     assert!(
         presets_text.contains("amulet"),
         "toggle-sweep: the slot add must persist the typed entry into the presets file"
+    );
+
+    // "On Any Item" (upstream ac69bb36): enabled because the affix has
+    // entries; a click writes IsAnyType to every AttackSpeed entry of the
+    // selected preset and saves; a slot added meanwhile joins (the mixed
+    // selection is completed); a second click clears all of them.
+    let any_type_flags = || -> Vec<bool> {
+        d4lc_config::load_affix_presets(&config_root)
+            .unwrap_or_else(|error| {
+                harness_panic("toggle-sweep: presets readback", &error.to_string())
+            })
+            .into_iter()
+            .filter(|preset| preset.name == "Alpha")
+            .flat_map(|preset| preset.item_affixes)
+            .filter(|affix| affix.id == "AttackSpeed")
+            .map(|affix| affix.is_any_type)
+            .collect()
+    };
+    assert!(
+        read_ui(|app| app.get_set_affix_on_any_item_enabled()),
+        "toggle-sweep: On Any Item must be enabled for an affix with entries"
+    );
+    assert!(
+        !read_ui(|app| app.get_set_affix_on_any_item()),
+        "toggle-sweep: On Any Item starts off for the typed seed entries"
+    );
+    click_control_by_label("On Any Item");
+    assert!(
+        read_ui(|app| app.get_set_affix_on_any_item()),
+        "toggle-sweep: the click must turn On Any Item on (re-seeded by the host)"
+    );
+    let flags = any_type_flags();
+    assert!(
+        flags.len() >= 2 && flags.iter().all(|flag| *flag),
+        "toggle-sweep: every AttackSpeed entry must persist IsAnyType=true: {flags:?}"
+    );
+    click_control_by_label("Ring");
+    let flags = any_type_flags();
+    assert!(
+        flags.len() >= 3 && flags.iter().all(|flag| *flag),
+        "toggle-sweep: a slot added to an any-item affix must be any-item too: {flags:?}"
+    );
+    click_control_by_label("On Any Item");
+    assert!(
+        !read_ui(|app| app.get_set_affix_on_any_item()),
+        "toggle-sweep: the second click must turn On Any Item off"
+    );
+    let flags = any_type_flags();
+    assert!(
+        !flags.is_empty() && flags.iter().all(|flag| !*flag),
+        "toggle-sweep: every AttackSpeed entry must persist IsAnyType=false: {flags:?}"
     );
     click_on_ui("Cancel");
     assert!(

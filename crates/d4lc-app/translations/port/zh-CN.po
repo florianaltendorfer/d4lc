@@ -1306,3 +1306,12 @@ msgstr "正在导入Build"
 
 msgid "{} — {} variant(s)"
 msgstr "{} — {} 个变体"
+
+# SetAffix "On Any Item" switch (upstream ac69bb36 rsCapOnAnyItem /
+# rsTooltipOnAnyItem; port-only until the upstream submodule passes that
+# commit). Written without the owner, pending owner review.
+msgid "On Any Item"
+msgstr "任意物品"
+
+msgid "Affix can be placed on any item."
+msgstr "词缀可出现在任意物品上。"
