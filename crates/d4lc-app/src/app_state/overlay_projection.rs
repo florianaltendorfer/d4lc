@@ -283,7 +283,14 @@ fn project_rule_overlay_state(state: &AppState) -> Option<RuleOverlayState> {
             },
         },
         settings: RuleOverlaySettings {
-            marker_mode: project_overlay_marker_mode(state.shell.settings.overlay_marker_mode),
+            // Every multi-build column hides red markers whatever the
+            // marker mode (OverlayHandler.cs:350); the multi projection's
+            // red entries only carry prism hints.
+            marker_mode: if state.shell.settings.multi_build_mode_enabled {
+                RuleOverlayMarkerMode::HideUnwanted
+            } else {
+                project_overlay_marker_mode(state.shell.settings.overlay_marker_mode)
+            },
             is_minimal_affix_value_filter_enabled: state
                 .shell
                 .settings

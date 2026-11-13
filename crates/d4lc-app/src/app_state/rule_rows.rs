@@ -463,10 +463,20 @@ const MULTI_BUILD_COLUMN_STRIDE: i32 = 20;
 /// early return (the name is validated with a warning when the multi-build
 /// config is confirmed, mirroring upstream `ValidateMultiBuild`).
 ///
-/// Rows no configured build lists draw nothing: upstream
+/// Rows no configured build lists draw no marker: upstream
 /// `DrawGraphicsAffixesMulti`/`DrawGraphicsAspectsMulti` hide the Red
 /// default in every multi column, so unmatched rows produce no marker at
-/// all — regardless of the marker mode.
+/// all — regardless of the marker mode (the overlay projection applies
+/// `HideUnwanted` in multi-build mode).
+///
+/// Tuning prism hints: upstream adds every detected row to every build's
+/// list with `TuningPrisms` copied from the selected preset's `GetAffix`
+/// result (ScreenProcessHandler.cs ~1813-1823) and draws them for every
+/// row of every column outside the red check (OverlayHandler.cs:414-415).
+/// So every affix entry of a column carries the selected preset's row
+/// prisms (the matched entry's, else the catalog default), and a row that
+/// draws no marker in a column still gets a Red, prism-only entry there
+/// when it has prisms. A build whose preset is missing adds no rows.
 pub(super) fn project_rule_multi_build_row_matches(
     state: &AppState,
     rule_presets: &d4lc_gui::RulePresetProjection,
@@ -500,6 +510,7 @@ pub(super) fn project_rule_multi_build_row_matches(
     let mut non_affix_row_matched = vec![false; non_affix_rows.len()];
     let mut affix_rows_evaluated = false;
     let mut non_affix_rows_evaluated = false;
+    let selected_row_prisms = selected_preset_row_prisms(state, rule_presets, &affix_rows, filter);
 
     for (column, build) in builds.iter().enumerate() {
         let build_column_offset =
@@ -523,20 +534,30 @@ pub(super) fn project_rule_multi_build_row_matches(
                 d4lc_rules::trace_affix_row(row, &build.name, Some(affix_preset), filter)
                     .for_build(column, &build.color)
             });
-            for ((view_index, _), trace) in affix_rows.iter().zip(build_traces) {
+            for (row_index, ((view_index, _), trace)) in
+                affix_rows.iter().zip(build_traces).enumerate()
+            {
                 if trace.is_match() {
                     affix_row_matched[*view_index] = true;
-                    // Every multi-build column hides red markers, whatever
-                    // the marker mode (OverlayHandler.cs:350): an unmatched
-                    // row and a build colored red draw nothing.
-                    if !d4lc_rules::is_upstream_red(&trace.color) {
-                        matches.push(RuleAffixMatch::from_trace(
-                            &trace,
-                            affix_row_text(&current.affixes[*view_index]),
-                            build_column_offset,
-                            source.clone(),
-                        ));
+                }
+                let row_prisms = &selected_row_prisms[row_index];
+                // Every multi-build column hides red markers, whatever
+                // the marker mode (OverlayHandler.cs:350): an unmatched
+                // row and a build colored red draw no marker, only the
+                // row's prism hints.
+                let draws_marker = trace.is_match() && !d4lc_rules::is_upstream_red(&trace.color);
+                if draws_marker || !row_prisms.is_empty() {
+                    let mut entry = RuleAffixMatch::from_trace(
+                        &trace,
+                        affix_row_text(&current.affixes[*view_index]),
+                        build_column_offset,
+                        source.clone(),
+                    );
+                    entry.tuning_prisms = row_prisms.clone();
+                    if !draws_marker {
+                        entry.color = MULTI_BUILD_PRISM_ONLY_COLOR.to_string();
                     }
+                    matches.push(entry);
                 }
                 traces.push(trace);
             }
@@ -613,6 +634,51 @@ pub(super) fn project_rule_multi_build_row_matches(
             .count();
     let evaluated_rows = projection.evaluated_rows;
     (matches, traces, projection, matched_rows, evaluated_rows)
+}
+
+/// The color of a multi-build entry that only carries prism hints: the
+/// upstream Red default, which every multi column hides.
+const MULTI_BUILD_PRISM_ONLY_COLOR: &str = "Red";
+
+/// The tuning prisms of each affix row as the selected preset's
+/// `GetAffix` returns them (AffixManager.cs:530-560): the matched entry's
+/// prisms, else the catalog default the parse resolved. Upstream copies
+/// these into every multi-build column (ScreenProcessHandler.cs ~1822).
+fn selected_preset_row_prisms(
+    state: &AppState,
+    rule_presets: &d4lc_gui::RulePresetProjection,
+    affix_rows: &[(usize, AffixRuleRow)],
+    filter: AffixValueFilter<'_>,
+) -> Vec<Vec<String>> {
+    let current = state.current_item();
+    let selected = state
+        .affix_preset_editor
+        .selected_preset_name
+        .as_deref()
+        .unwrap_or_default();
+    let source = overlay_projection_source("multi-build selected-preset prism lookup");
+    let traces = d4lc_rules::trace_affix_rows(
+        &affix_rows
+            .iter()
+            .map(|(_, row)| row.clone())
+            .collect::<Vec<_>>(),
+        selected,
+        &rule_presets.affix_presets,
+        filter,
+    );
+    affix_rows
+        .iter()
+        .zip(&traces)
+        .map(|((view_index, _), trace)| {
+            RuleAffixMatch::from_trace(
+                trace,
+                affix_row_text(&current.affixes[*view_index]),
+                0,
+                source.clone(),
+            )
+            .tuning_prisms
+        })
+        .collect()
 }
 
 pub(super) fn project_rule_trade_marker(state: &AppState) -> Option<RuleTradeMarker> {

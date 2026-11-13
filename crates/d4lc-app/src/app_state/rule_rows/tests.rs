@@ -10,6 +10,12 @@ use d4lc_rules::RuleDecision;
 /// column 580). Row 0 is the Alpha affix, row 1 no preset lists, row 2
 /// the affix every build lists.
 fn apply_three_segment_ring(state: &mut AppState) {
+    apply_three_segment_ring_with_prisms(state, [&[], &[], &[]]);
+}
+
+/// [`apply_three_segment_ring`] with the catalog tuning prisms the
+/// parse resolved for each of the three rows.
+fn apply_three_segment_ring_with_prisms(state: &mut AppState, prisms: [&[&str]; 3]) {
     const CRIT: &str = "CritChance_To_LowLife;CritChance_To_LowLife_Jewelry";
     const SPEED: &str = "AttackSpeed;AttackSpeed_Jewelry";
     let rows = [(CRIT, 300), ("DamageHealthy", 340), (SPEED, 380)];
@@ -33,7 +39,7 @@ fn apply_three_segment_ring(state: &mut AppState) {
                     is_greater: false,
                     is_implicit: false,
                     is_tempered: false,
-                    tuning_prisms: Vec::new(),
+                    tuning_prisms: prisms[index].iter().map(|p| (*p).to_string()).collect(),
                     matched_by_rule: false,
                 })
                 .collect(),
@@ -210,6 +216,144 @@ fn hide_unwanted_and_multi_build_keep_every_marker_on_its_row() {
         unlisted.rejection,
         Some(d4lc_rules::RuleRejection::NoEntryForAffix)
     );
+}
+
+/// Multi-build tuning prism hints (upstream
+/// `ScreenProcessHandler.SetMultiBuildMode`, ScreenProcessHandler.cs
+/// ~1757-1825, and `OverlayHandler.DrawGraphicsAffixesMulti`,
+/// OverlayHandler.cs:331-418, @a52216f5). Every detected row is added to
+/// every build's list with `TuningPrisms = currentItemAffix.Item2.TuningPrisms`,
+/// i.e. the prisms of the selected preset's `GetAffix` result (its entry,
+/// else the catalog default), and the hints are drawn for every row of
+/// every build column outside the red-marker check. Synthetic fixture.
+#[test]
+fn multi_build_draws_the_selected_preset_prism_hints_on_every_row_and_column() {
+    const CRIT: &str = "CritChance_To_LowLife;CritChance_To_LowLife_Jewelry";
+    const SPEED: &str = "AttackSpeed;AttackSpeed_Jewelry";
+    let mut state = AppState::default_startup();
+    state.shell.settings.overlay_enabled = true;
+    state.shell.settings.is_tuning_prism_hints_enabled = true;
+    let entry = |id: &str, color: &str, prisms: &[&str]| d4lc_gui::PresetEntry {
+        kind: d4lc_gui::PresetEntryKind::Affix,
+        id: id.to_string(),
+        label: None,
+        item_type: Some("ring".to_string()),
+        color: color.to_string(),
+        is_any_type: false,
+        is_greater: false,
+        is_implicit: false,
+        is_tempered: false,
+        tuning_prisms: prisms.iter().map(|p| (*p).to_string()).collect(),
+    };
+    for (name, entries) in [
+        (
+            "Alpha",
+            vec![
+                entry(CRIT, "#22C55E", &[]),
+                entry(SPEED, "#22C55E", &["TuningStone_5"]),
+            ],
+        ),
+        (
+            "Beta",
+            vec![entry(SPEED, "#3B82F6", &["TuningStone_7", "TuningStone_8"])],
+        ),
+        ("Gamma", vec![entry(CRIT, "Red", &["TuningStone_9"])]),
+    ] {
+        state.affix_preset_editor.create_preset(name).unwrap();
+        for entry in entries {
+            state.affix_preset_editor.edit_entry(name, entry).unwrap();
+        }
+    }
+    // Catalog prisms of the rows: row 0 has one, row 1 (no preset lists
+    // it) two, row 2 three.
+    apply_three_segment_ring_with_prisms(
+        &mut state,
+        [
+            &["TuningStone_1"],
+            &["TuningStone_2", "TuningStone_3"],
+            &["TuningStone_4", "TuningStone_4", "TuningStone_4"],
+        ],
+    );
+    state.affix_preset_editor.selected_preset_name = Some("Alpha".to_string());
+    state.build_import.multi_builds = ["Alpha", "Beta", "Gamma"]
+        .iter()
+        .enumerate()
+        .map(|(index, name)| MultiBuildRow {
+            name: (*name).to_string(),
+            index,
+            color: ["#22C55E", "#3B82F6", "Red"][index].to_string(),
+        })
+        .collect();
+    state.shell.settings.multi_build_mode_enabled = true;
+
+    let prism_circles = |state: &AppState| {
+        let projected = evaluate_overlay_descriptor_state(state);
+        let mut circles: Vec<(u32, i32)> =
+            crate::runtime_bridge::convert_descriptors(projected.as_ref())
+                .into_iter()
+                .filter_map(|descriptor| match descriptor.target {
+                    d4lc_rules::RuleOverlayTarget::Affix {
+                        row_id: Some(row_id),
+                        ..
+                    } if descriptor.marker_type
+                        == d4lc_rules::RuleOverlayMarkerType::TuningPrism =>
+                    {
+                        Some((row_id.0, descriptor.geometry.x))
+                    }
+                    _ => None,
+                })
+                .collect();
+        circles.sort();
+        circles
+    };
+
+    // Prism origin x = tooltip right edge (580 + 400) + column offset
+    // (5 - 20 i), first circle 20 px left of it, then one radius (10 px)
+    // per prism; geometry x is the circle's left edge (center - 10).
+    // Row 0: Alpha's entry has no prisms (entry wins over the catalog).
+    // Row 1: unlisted in Alpha -> catalog default, two circles per column.
+    // Row 2: Alpha's entry prism, one circle per column (Beta's own entry
+    // prisms are not used: upstream copies the selected preset's).
+    // All three columns draw, including the red Gamma build.
+    let mut expected = Vec::new();
+    for offset in [5, -15, -35] {
+        let first_left = 580 + 400 + offset - 20 - 10;
+        expected.push((1, first_left));
+        expected.push((1, first_left + 10));
+        expected.push((2, first_left));
+    }
+    expected.sort();
+    assert_eq!(prism_circles(&state), expected);
+
+    // The prism-only rows never draw a marker, whatever the marker mode:
+    // every multi column hides red (OverlayHandler.cs:350).
+    let circle = |x: i32, row_top: i32| Rect {
+        x: x - 10,
+        y: row_top + 11 - 10,
+        width: 20,
+        height: 20,
+    };
+    for mode in [
+        d4lc_config::OverlayMarkerModeSetting::ShowAll,
+        d4lc_config::OverlayMarkerModeSetting::HideUnwanted,
+    ] {
+        state.shell.settings.overlay_marker_mode = mode;
+        let mut markers = live_affix_markers(&state);
+        markers.sort_by_key(|(row, _, geometry)| (*row, -geometry.x));
+        assert_eq!(
+            markers,
+            vec![
+                (0, "#22C55E".to_string(), circle(585, 300)),
+                (2, "#22C55E".to_string(), circle(585, 380)),
+                (2, "#3B82F6".to_string(), circle(565, 380)),
+            ],
+            "{mode:?}"
+        );
+    }
+
+    // The hint switch still gates every multi-build prism.
+    state.shell.settings.is_tuning_prism_hints_enabled = false;
+    assert!(prism_circles(&state).is_empty());
 }
 
 /// Two rows read from two OCR segments both carry the
