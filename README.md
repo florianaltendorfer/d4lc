@@ -289,7 +289,8 @@ The dashboard is ported for X11: its thumbnails read the game's X11 client
 window, so covered parts of the game window, parts outside the screen (shown
 black) and a game without an X11 window (native Wayland) cannot be shown.
 While the game window is minimised or on another workspace the thumbnails stay
-open with their last image and resume when it is visible again.
+open with their last image (the port keeps it and repaints it when another
+window covered a thumbnail) and resume when the game window is visible again.
 Imported assets are hashed in
 [`assets/provenance/asset-manifest.json`](assets/provenance/asset-manifest.json).
 
