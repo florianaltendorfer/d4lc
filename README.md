@@ -281,10 +281,13 @@ directory.
 
 The pinned parity target is Diablo4Companion `v5.4.0.0`; the reviewed commit is
 recorded in [`upstream.lock`](upstream.lock). Game data (including the tuning
-prism hints) and upstream UI strings already come from `v5.5.0.0`
-(`source_commit` in the lock). The `v5.5.0.0` dashboard is ported for X11:
-its thumbnails read the game's X11 client window, so covered parts of the game
-window and a game without an X11 window (native Wayland) cannot be shown.
+prism hints) and upstream UI strings come from `v5.5.0.0` (`source_commit` in
+the lock), and the other `v5.5.0.0` changes (Mobalytics and InfinityBuilds
+import fixes, the Set Affix "On Any Item" switch, the dashboard) are ported;
+the reviewed commit moves to `v5.5.0.0` once that port has been reviewed.
+The dashboard is ported for X11: its thumbnails read the game's X11 client
+window, so covered parts of the game window and a game without an X11 window
+(native Wayland) cannot be shown.
 Imported assets are hashed in
 [`assets/provenance/asset-manifest.json`](assets/provenance/asset-manifest.json).
 
