@@ -1088,19 +1088,30 @@ fn recorded_tooltips_read_through_the_live_chain() {
             case.file
         );
         assert_eq!(item.item_power, case.item_power, "{}", case.file);
+        // Each expectation names one `IdNameList` alias of the row the parse
+        // must resolve; every alias belongs to exactly one catalog row
+        // (d4lc-assets `pinned_affix_catalog_lookup_keys_are_unambiguous`),
+        // so "the resolved `IdName` lists the alias" identifies the row
+        // independently of how upstream orders the composite name.
         let affixes = item
             .affixes
             .iter()
-            .map(|affix| {
-                let first_id = affix
-                    .affix_id
-                    .as_deref()
-                    .and_then(|ids| ids.split(';').next())
-                    .unwrap_or_default();
-                (first_id, affix.is_greater)
-            })
+            .map(|affix| (affix.affix_id.clone().unwrap_or_default(), affix.is_greater))
             .collect::<Vec<_>>();
-        assert_eq!(affixes, case.affixes, "{}", case.file);
+        assert_eq!(
+            affixes.len(),
+            case.affixes.len(),
+            "{}: {affixes:?}",
+            case.file
+        );
+        for ((id_name, is_greater), (alias, expected_greater)) in affixes.iter().zip(case.affixes) {
+            assert!(
+                id_name.split(';').any(|id| id == *alias),
+                "{}: expected the row listing {alias}, got {id_name}",
+                case.file
+            );
+            assert_eq!(is_greater, expected_greater, "{}: {alias}", case.file);
+        }
     }
     let _ = std::fs::remove_dir_all(&root);
 }
