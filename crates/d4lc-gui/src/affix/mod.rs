@@ -194,7 +194,9 @@ impl SetAffixDraft {
 ///
 /// ## Validation rules
 ///
-/// - `id` must be non-empty and at most 64 characters.
+/// - `id` must be non-empty. It has no length limit: upstream ids are the
+///   catalog `IdName` (`SetAffixViewModel` uses `_affixInfo.IdName`), which
+///   joins every variant id with ';' and is often hundreds of characters.
 /// - `color` must be non-empty and at most 16 characters.
 /// - `edit_index` must be either `-1` (new entry) or a valid
 ///   index into the selected preset's entries. For a new entry
@@ -209,9 +211,6 @@ pub fn confirm_set_affix_draft(
 ) -> Result<Vec<AffixEffect>, String> {
     if draft.id.is_empty() {
         return Err("Affix id is required.".to_string());
-    }
-    if draft.id.chars().count() > 64 {
-        return Err("Affix id must be 64 characters or fewer.".to_string());
     }
     if draft.color.is_empty() {
         return Err("Color is required.".to_string());
@@ -954,11 +953,26 @@ mod tests {
     }
 
     #[test]
-    fn confirm_set_affix_draft_rejects_oversized_id() {
-        let oversized = "A".repeat(65);
-        let draft = SetAffixDraft::new(-1, &oversized, "", "#FF0000", false, false, false);
-        let result = confirm_set_affix_draft(&draft, Some("Test"), 0);
-        assert!(result.is_err());
+    fn confirm_set_affix_draft_accepts_a_catalog_length_id() {
+        // Upstream affix ids are the catalog `IdName`, which joins every
+        // variant id with ';' and has no length limit (the enUS AttackSpeed
+        // row alone is several hundred characters; 671 of 905 enUS affix
+        // ids are longer than 64). Synthetic id of that shape:
+        let long_id = (0..40)
+            .map(|index| format!("AttackSpeed_Variant_{index}"))
+            .collect::<Vec<_>>()
+            .join(";");
+        assert!(long_id.chars().count() > 64);
+        let draft = SetAffixDraft::new(-1, &long_id, "helm", "#FF0000", false, false, false);
+        assert_eq!(
+            confirm_set_affix_draft(&draft, Some("Test"), 0),
+            Ok(vec![AffixEffect::PersistConfig])
+        );
+        let edit = SetAffixDraft::new(0, &long_id, "helm", "#00FF00", false, false, false);
+        assert_eq!(
+            confirm_set_affix_draft(&edit, Some("Test"), 1),
+            Ok(vec![AffixEffect::PersistConfig])
+        );
     }
 
     #[test]
