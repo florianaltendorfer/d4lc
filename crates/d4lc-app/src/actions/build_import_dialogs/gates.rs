@@ -105,6 +105,24 @@ pub fn can_add_mobalytics_build(url: &str) -> Option<String> {
     }
 }
 
+/// The nested Mobalytics tab to show after a finished download of `url`
+/// (upstream 1a688a53, `AddMobalyticsBuildExecute`,
+/// `UpdateMobalyticsBuildExecute`, `UpdateMobalyticsProfileExecute`):
+/// Builds (0) when the URL contains "builds" without ending with it,
+/// otherwise Profiles (1) when it contains "profile", otherwise unchanged.
+/// Like the port's status line the test ignores ASCII case (upstream's
+/// ordinal `Contains` does not; site URLs are lower case).
+pub fn mobalytics_sub_tab_after_download(url: &str) -> Option<i32> {
+    let lowered = url.to_ascii_lowercase();
+    if lowered.contains("builds") && !lowered.ends_with("builds") {
+        Some(0)
+    } else if lowered.contains("profile") {
+        Some(1)
+    } else {
+        None
+    }
+}
+
 /// The Mobalytics status-line copy in English
 /// (`UrlValidStatusMobalytics`, :602-632; resx
 /// `rsCapBuildUrlDetected` / `rsCapProfileUrlDetected` /
@@ -116,14 +134,17 @@ pub const MOBALYTICS_STATUS_INVALID: &str = "Error: Invalid url. Build or profil
 /// The persistent Mobalytics URL status line: build/profile detection is
 /// case-insensitive (upstream `OrdinalIgnoreCase`), and an empty or
 /// non-Mobalytics input shows the error line exactly like upstream.
+/// Upstream 1a688a53: a profile URL that ENDS with "builds" (the profile's
+/// builds list) is a profile URL, not a build URL.
 pub fn mobalytics_url_status(url: &str) -> String {
     let lowered = url.to_ascii_lowercase();
     let has_host = lowered.contains("mobalytics.gg");
     let has_profile = lowered.contains("profile");
     let has_builds = lowered.contains("builds");
-    if has_host && has_builds {
-        // A builds page (with or without a profile segment) is a build URL
-        // like upstream.
+    let ends_with_builds = lowered.ends_with("builds");
+    if (has_host && has_profile && has_builds && !ends_with_builds)
+        || (has_host && !has_profile && has_builds)
+    {
         crate::i18n::tr(MOBALYTICS_STATUS_BUILD_URL)
     } else if has_host && has_profile {
         crate::i18n::tr(MOBALYTICS_STATUS_PROFILE_URL)
@@ -311,6 +332,34 @@ mod tests {
                 "检测到Build链接。"
             );
         });
+    }
+
+    #[test]
+    fn mobalytics_status_line_treats_a_profile_builds_list_as_a_profile() {
+        // Upstream 1a688a53 (`UrlValidStatusMobalytics`): profile + builds
+        // is a build URL only when the URL does not END with "builds"
+        // (OrdinalIgnoreCase); a profile's builds list is a profile URL.
+        assert_eq!(
+            mobalytics_url_status("https://mobalytics.gg/diablo-4/profile/some-user/builds"),
+            MOBALYTICS_STATUS_PROFILE_URL
+        );
+        assert_eq!(
+            mobalytics_url_status("https://mobalytics.gg/diablo-4/Profile/some-user/BUILDS"),
+            MOBALYTICS_STATUS_PROFILE_URL,
+            "case-insensitive like upstream"
+        );
+        assert_eq!(
+            mobalytics_url_status(
+                "https://mobalytics.gg/diablo-4/profile/some-user/builds/a1b2c3d4-1111"
+            ),
+            MOBALYTICS_STATUS_BUILD_URL
+        );
+        // Without a profile segment the second upstream branch still
+        // reports a build URL, even for the bare builds overview.
+        assert_eq!(
+            mobalytics_url_status("https://mobalytics.gg/diablo-4/builds"),
+            MOBALYTICS_STATUS_BUILD_URL
+        );
     }
 
     #[test]

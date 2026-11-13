@@ -101,7 +101,9 @@ pub use downloads::{
     handle_progress_close, handle_progress_escape, shutdown_downloads,
 };
 #[cfg(test)]
-pub use gates::{MOBALYTICS_STATUS_BUILD_URL, MOBALYTICS_STATUS_INVALID};
+pub use gates::{
+    MOBALYTICS_STATUS_BUILD_URL, MOBALYTICS_STATUS_INVALID, MOBALYTICS_STATUS_PROFILE_URL,
+};
 pub use local_tab::{handle_local_export, handle_local_import};
 #[cfg(test)]
 pub use local_tab::{

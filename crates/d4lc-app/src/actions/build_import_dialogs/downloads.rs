@@ -12,7 +12,7 @@ use super::dialog::{
 };
 use super::gates::{
     can_add_d2core_build, can_add_d4builds_build, can_add_infinity_builds_build,
-    can_add_maxroll_build, can_add_mobalytics_build,
+    can_add_maxroll_build, can_add_mobalytics_build, mobalytics_sub_tab_after_download,
 };
 use super::import_diagnostics::{record_import, ImportRecord};
 use super::paths::{downloaded_builds_dir_in, downloaded_profiles_dir_in, resolve_asset_repo_root};
@@ -931,21 +931,16 @@ fn finish_download(
             if provider == PROVIDER_MOBALYTICS {
                 // A profile download reloads the profiles list
                 // (`MobalyticsProfilesLoadedMessage`), and upstream
-                // `AddMobalyticsBuildExecute` (:778-786) selects the nested
-                // tab from the requested URL.
+                // `AddMobalyticsBuildExecute` / `UpdateMobalytics{Build,
+                // Profile}Execute` select the nested tab from the requested
+                // URL.
                 refresh_provider_profiles(app, state, provider);
-                if let Some(url) = &active.mobalytics_url {
-                    let lowered = url.to_lowercase();
-                    let sub_tab = if lowered.contains("profile") && lowered.contains("builds") {
-                        Some(0)
-                    } else if lowered.contains("profile") {
-                        Some(1)
-                    } else {
-                        None
-                    };
-                    if let Some(sub_tab) = sub_tab {
-                        app.set_import_mobalytics_selected_sub_tab(sub_tab);
-                    }
+                if let Some(sub_tab) = active
+                    .mobalytics_url
+                    .as_deref()
+                    .and_then(mobalytics_sub_tab_after_download)
+                {
+                    app.set_import_mobalytics_selected_sub_tab(sub_tab);
                 }
             }
             select_stored_build(app, state, provider, &done.build_id);
@@ -1545,6 +1540,67 @@ mod tests {
         assert!(state.logging.messages.iter().any(|message| message
             .message
             .starts_with("Imported Mobalytics build 'Build'")));
+    }
+
+    #[test]
+    fn a_profile_builds_list_download_switches_to_the_profiles_sub_tab() {
+        // Upstream 1a688a53: after AddMobalyticsBuildExecute,
+        // UpdateMobalyticsBuildExecute and UpdateMobalyticsProfileExecute the
+        // nested tab is Builds (0) when the URL contains "builds" and does not
+        // end with it, otherwise Profiles (1) when it contains "profile". All
+        // three upstream sites end in this one completion path.
+        let cases = [
+            (
+                "https://mobalytics.gg/diablo-4/profile/some-user/builds",
+                0,
+                1,
+            ),
+            ("https://mobalytics.gg/diablo-4/profile/some-user", 0, 1),
+            (
+                "https://mobalytics.gg/diablo-4/profile/some-user/builds/abc123",
+                1,
+                0,
+            ),
+            (
+                "https://mobalytics.gg/diablo-4/builds/warlock-blazing-scream",
+                1,
+                0,
+            ),
+            // Neither rule applies: the tab is left alone.
+            ("https://mobalytics.gg/diablo-4/builds", 1, 1),
+        ];
+        for (index, (url, before, expected)) in cases.into_iter().enumerate() {
+            let app = crate::test_window::new_app_window();
+            let mut state = AppState::default_startup();
+            state.build_import.builds_dir =
+                Some(std::env::temp_dir().join("d4lc-import-drain-profile-tab"));
+            let job_id = 40 + index as u64;
+            seed_active(&app, &mut state, job_id, PROVIDER_MOBALYTICS);
+            state
+                .build_import
+                .active_download
+                .as_mut()
+                .unwrap()
+                .mobalytics_url = Some(url.to_string());
+            app.set_import_mobalytics_selected_sub_tab(before);
+            state.build_import_events.push(completion(
+                job_id,
+                PROVIDER_MOBALYTICS,
+                Ok(CompletedImport {
+                    name: "Build".to_string(),
+                    build_id: "abc123".to_string(),
+                    variant_names: Vec::new(),
+                }),
+            ));
+
+            drain_build_import_events(&app, &mut state);
+
+            assert_eq!(
+                app.get_import_mobalytics_selected_sub_tab(),
+                expected,
+                "{url}"
+            );
+        }
     }
 
     #[test]
