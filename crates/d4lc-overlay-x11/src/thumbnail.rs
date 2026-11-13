@@ -35,6 +35,7 @@
 //! windows for a client; there the overlay reports that it needs X11.
 
 use d4lc_core::Rect;
+use std::time::{Duration, Instant};
 
 /// One running thumbnail: name (window title), window-relative source,
 /// destination in screen pixels and the DWM opacity byte.
@@ -222,6 +223,50 @@ fn spans(source: u32, target: u32) -> Vec<Vec<(u32, f64)>> {
                 .collect()
         })
         .collect()
+}
+
+/// What one refresh of the thumbnails did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RefreshOutcome {
+    /// Every thumbnail was repainted from the game window.
+    Painted,
+    /// The game window exists but is not viewable; the thumbnails keep
+    /// their last frame.
+    Paused,
+    /// The game window is viewable but could not be read (the reason).
+    Unreadable(String),
+}
+
+/// When a viewable game window that keeps failing to read stops the
+/// thumbnails: only after it stayed unreadable for `limit` without a
+/// painted or paused refresh in between. Single read errors happen when the
+/// window moves or resizes between the checks and the read.
+#[derive(Debug, Clone)]
+pub struct UnreadableWatch {
+    limit: Duration,
+    since: Option<Instant>,
+}
+
+impl UnreadableWatch {
+    pub fn new(limit: Duration) -> Self {
+        Self { limit, since: None }
+    }
+
+    /// Record one refresh at `now`; returns the stop reason once the game
+    /// window stayed unreadable for the limit.
+    pub fn observe(&mut self, outcome: &RefreshOutcome, now: Instant) -> Option<String> {
+        match outcome {
+            RefreshOutcome::Painted | RefreshOutcome::Paused => {
+                self.since = None;
+                None
+            }
+            RefreshOutcome::Unreadable(reason) => {
+                let since = *self.since.get_or_insert(now);
+                (now.saturating_duration_since(since) >= self.limit)
+                    .then(|| format!("the game window could not be read ({reason})"))
+            }
+        }
+    }
 }
 
 #[cfg(test)]

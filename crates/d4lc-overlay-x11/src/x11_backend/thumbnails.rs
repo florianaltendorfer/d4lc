@@ -6,7 +6,7 @@
 use super::{find_argb_visual, try_set_always_on_top};
 use crate::thumbnail::{
     clip_source_rect, compose_thumbnail, embed_source_part, onscreen_source_part,
-    DashboardThumbnail,
+    DashboardThumbnail, RefreshOutcome, UnreadableWatch,
 };
 use d4lc_core::Rect;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -267,14 +267,6 @@ fn create_window(
 /// happen when the window moves or resizes between the checks and the read.
 const READ_FAILURE_LIMIT: Duration = Duration::from_secs(3);
 
-/// Why one refresh did not paint every thumbnail.
-enum RefreshError {
-    /// Stop the thumbnails with this reason.
-    Stop(String),
-    /// The game window exists and is viewable but could not be read.
-    Unreadable(String),
-}
-
 /// What the game window allows this refresh.
 enum GameWindowState {
     /// Viewable: window size, its origin on the screen and the screen size.
@@ -296,20 +288,14 @@ fn refresh_loop(
     refresh: Duration,
     stop: &AtomicBool,
 ) -> Option<String> {
-    let mut unreadable_since: Option<Instant> = None;
+    let mut unreadable = UnreadableWatch::new(READ_FAILURE_LIMIT);
     while !stop.load(Ordering::SeqCst) {
-        match refresh_all(conn, game_window, windows) {
-            Ok(()) => unreadable_since = None,
-            Err(RefreshError::Stop(reason)) => {
-                return (!stop.load(Ordering::SeqCst)).then_some(reason);
-            }
-            Err(RefreshError::Unreadable(reason)) => {
-                let since = *unreadable_since.get_or_insert_with(Instant::now);
-                if since.elapsed() >= READ_FAILURE_LIMIT {
-                    return (!stop.load(Ordering::SeqCst))
-                        .then(|| format!("the game window could not be read ({reason})"));
-                }
-            }
+        let outcome = match refresh_all(conn, game_window, windows) {
+            Ok(outcome) => outcome,
+            Err(reason) => return (!stop.load(Ordering::SeqCst)).then_some(reason),
+        };
+        if let Some(reason) = unreadable.observe(&outcome, Instant::now()) {
+            return (!stop.load(Ordering::SeqCst)).then_some(reason);
         }
         if let Err(error) = conn.flush() {
             return Some(format!("the X11 connection failed: {error}"));
@@ -320,52 +306,48 @@ fn refresh_loop(
 }
 
 /// One refresh of every thumbnail; a game window that is not viewable
-/// leaves the thumbnails unchanged (paused).
+/// leaves the thumbnails unchanged (paused). `Err` is the reason to stop.
 fn refresh_all(
     conn: &RustConnection,
     game_window: u32,
     windows: &[ThumbnailWindow],
-) -> Result<(), RefreshError> {
+) -> Result<RefreshOutcome, String> {
     let GameWindowState::Viewable {
         size,
         origin,
         screen,
     } = game_window_state(conn, game_window)?
     else {
-        return Ok(());
+        return Ok(RefreshOutcome::Paused);
     };
     for entry in windows {
         match refresh_one(conn, game_window, size, origin, screen, entry) {
             Ok(()) => {}
-            Err(ReadError::Connection(reason)) => return Err(RefreshError::Stop(reason)),
-            Err(ReadError::Format(reason)) => return Err(RefreshError::Stop(reason)),
+            Err(ReadError::Connection(reason) | ReadError::Format(reason)) => return Err(reason),
             Err(ReadError::X11(reason)) => {
                 // Tell a closed or just minimised window from a read that
                 // failed on a viewable one.
-                return match game_window_state(conn, game_window)? {
-                    GameWindowState::NotViewable => Ok(()),
-                    GameWindowState::Viewable { .. } => Err(RefreshError::Unreadable(reason)),
-                };
+                return Ok(match game_window_state(conn, game_window)? {
+                    GameWindowState::NotViewable => RefreshOutcome::Paused,
+                    GameWindowState::Viewable { .. } => RefreshOutcome::Unreadable(reason),
+                });
             }
         }
     }
-    Ok(())
+    Ok(RefreshOutcome::Painted)
 }
 
-/// Whether the game window still exists and can be read now.
-fn game_window_state(
-    conn: &RustConnection,
-    game_window: u32,
-) -> Result<GameWindowState, RefreshError> {
-    let connection = |error: x11rb::errors::ConnectionError| {
-        RefreshError::Stop(format!("the X11 connection failed: {error}"))
-    };
+/// Whether the game window still exists and can be read now; `Err` is the
+/// reason to stop.
+fn game_window_state(conn: &RustConnection, game_window: u32) -> Result<GameWindowState, String> {
+    let connection =
+        |error: x11rb::errors::ConnectionError| format!("the X11 connection failed: {error}");
     let reply_error = |error: x11rb::errors::ReplyError| match error {
         x11rb::errors::ReplyError::X11Error(error) => {
-            RefreshError::Stop(format!("the game window closed ({error:?})"))
+            format!("the game window closed ({error:?})")
         }
         x11rb::errors::ReplyError::ConnectionError(error) => {
-            RefreshError::Stop(format!("the X11 connection failed: {error}"))
+            format!("the X11 connection failed: {error}")
         }
     };
     let attributes = conn
@@ -390,7 +372,7 @@ fn game_window_state(
         .get_geometry(geometry.root)
         .map_err(connection)?
         .reply()
-        .map_err(|error| RefreshError::Stop(format!("the X11 screen is not available: {error}")))?;
+        .map_err(|error| format!("the X11 screen is not available: {error}"))?;
     Ok(GameWindowState::Viewable {
         size: (u32::from(geometry.width), u32::from(geometry.height)),
         origin: (i32::from(origin.dst_x), i32::from(origin.dst_y)),

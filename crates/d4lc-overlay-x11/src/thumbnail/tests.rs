@@ -260,3 +260,50 @@ fn an_unreadable_part_of_the_source_stays_black() {
     });
     assert_eq!(embedded, expected);
 }
+
+// The backend retries a viewable game window whose read keeps failing and
+// stops the thumbnails only once it stayed unreadable for the limit; a
+// painted or paused refresh starts the count again. Upstream's DWM
+// thumbnails never read pixels, so this is port behavior (see the module
+// notes); the instants are synthetic.
+#[test]
+fn unreadable_game_window_stops_only_after_the_limit() {
+    let limit = std::time::Duration::from_secs(3);
+    let start = std::time::Instant::now();
+    let at = |millis: u64| start + std::time::Duration::from_millis(millis);
+    let unreadable = || RefreshOutcome::Unreadable("GetImage: Match error".to_string());
+
+    let mut watch = UnreadableWatch::new(limit);
+    assert_eq!(watch.observe(&RefreshOutcome::Painted, at(0)), None);
+    assert_eq!(watch.observe(&unreadable(), at(100)), None, "first failure");
+    assert_eq!(
+        watch.observe(&unreadable(), at(3_099)),
+        None,
+        "below the limit"
+    );
+    assert_eq!(
+        watch.observe(&unreadable(), at(3_100)),
+        Some("the game window could not be read (GetImage: Match error)".to_string()),
+        "stops at the limit with the read reason"
+    );
+
+    // A painted refresh resets the count.
+    let mut watch = UnreadableWatch::new(limit);
+    assert_eq!(watch.observe(&unreadable(), at(0)), None);
+    assert_eq!(watch.observe(&RefreshOutcome::Painted, at(2_000)), None);
+    assert_eq!(watch.observe(&unreadable(), at(2_500)), None);
+    assert_eq!(
+        watch.observe(&unreadable(), at(5_000)),
+        None,
+        "counted from 2.5 s"
+    );
+    assert!(watch.observe(&unreadable(), at(5_500)).is_some());
+
+    // A paused refresh (game window not viewable) resets it as well.
+    let mut watch = UnreadableWatch::new(limit);
+    assert_eq!(watch.observe(&unreadable(), at(0)), None);
+    assert_eq!(watch.observe(&RefreshOutcome::Paused, at(2_900)), None);
+    assert_eq!(watch.observe(&unreadable(), at(3_000)), None);
+    assert_eq!(watch.observe(&unreadable(), at(5_999)), None);
+    assert!(watch.observe(&unreadable(), at(6_000)).is_some());
+}
