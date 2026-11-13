@@ -869,16 +869,18 @@ fn zip_archive_has_member(archive_path: &Path, member_path: &str) -> Result<bool
     };
     result
 }
+/// Row counts of the vendored enUS data files (upstream v5.5.0.0, game
+/// v3.2.3; `upstream.lock` source_commit).
 fn baseline_enus_counts() -> [(&'static str, usize); 8] {
     [
-        ("Affixes.enUS.json", 894),
+        ("Affixes.enUS.json", 905),
         ("Aspects.enUS.json", 523),
         ("ItemTypes.enUS.json", 432),
         ("ParagonBoards.enUS.json", 80),
         ("ParagonGlyphs.enUS.json", 161),
         ("Runes.enUS.json", 52),
-        ("Sigils.enUS.json", 340),
-        ("Uniques.enUS.json", 308),
+        ("Sigils.enUS.json", 350),
+        ("Uniques.enUS.json", 310),
     ]
 }
 /// The objects of the top-level array field `key`, as string maps.
@@ -1336,14 +1338,14 @@ services = ["Service.cs"]
     #[test]
     fn upstream_asset_parity_fails_on_changed_hash_fixture() {
         let root = create_temp_repo("upstream_asset_parity_fails_on_changed_hash_fixture");
-        write_array_file(&root, "assets/original/data/Affixes.enUS.json", 894);
+        write_array_file(&root, "assets/original/data/Affixes.enUS.json", 905);
         write_array_file(&root, "assets/original/data/Aspects.enUS.json", 523);
         write_array_file(&root, "assets/original/data/ItemTypes.enUS.json", 432);
         write_array_file(&root, "assets/original/data/ParagonBoards.enUS.json", 80);
         write_array_file(&root, "assets/original/data/ParagonGlyphs.enUS.json", 161);
         write_array_file(&root, "assets/original/data/Runes.enUS.json", 52);
-        write_array_file(&root, "assets/original/data/Sigils.enUS.json", 340);
-        write_array_file(&root, "assets/original/data/Uniques.enUS.json", 308);
+        write_array_file(&root, "assets/original/data/Sigils.enUS.json", 350);
+        write_array_file(&root, "assets/original/data/Uniques.enUS.json", 310);
 
         let entries = [
             (

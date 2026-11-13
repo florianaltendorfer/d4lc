@@ -276,7 +276,10 @@ directory.
 | `xtask` | verification and repository maintenance |
 
 The pinned parity target is Diablo4Companion `v5.4.0.0`; the reviewed commit is
-recorded in [`upstream.lock`](upstream.lock). Imported assets are hashed in
+recorded in [`upstream.lock`](upstream.lock). Game data (including the tuning
+prism hints) and upstream UI strings already come from `v5.5.0.0`
+(`source_commit` in the lock); the `v5.5.0.0` dashboard is not ported yet.
+Imported assets are hashed in
 [`assets/provenance/asset-manifest.json`](assets/provenance/asset-manifest.json).
 
 ## Verification

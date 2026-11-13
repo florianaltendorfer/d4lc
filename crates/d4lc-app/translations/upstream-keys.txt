@@ -22,6 +22,8 @@ rsCapRing  # dialogs/set_affix_dialog.slint
 rsCapWeapon  # dialogs/set_affix_dialog.slint
 rsCapRanged  # dialogs/set_affix_dialog.slint
 rsCapOffhand  # dialogs/set_affix_dialog.slint
+rsCapOnAnyItem  # dialogs/set_affix_dialog.slint
+rsTooltipOnAnyItem  # dialogs/set_affix_dialog.slint
 rsCapCore  # screens/affix_screen.slint
 rsCapBarbarian  # components/catalog_card.slint, screens/affix_screen.slint
 rsCapDruid  # components/catalog_card.slint, screens/affix_screen.slint

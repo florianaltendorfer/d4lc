@@ -792,7 +792,9 @@ export component AffixScreen {
                                     min-width: 157px;
                                     max-width: 157px;
                                     text <=> new-preset-name;
-                                    placeholder-text: @tr("Enter name");
+                                    // Upstream AffixView.xaml:123 renders a literal, not
+                                    // rsCapEnterName (the Dashboard's name box).
+                                    placeholder-text: @tr("d4lc" => "Enter name");
                                 }
 
                                 PanelIconButton {

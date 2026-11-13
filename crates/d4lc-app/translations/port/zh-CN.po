@@ -597,6 +597,7 @@ msgstr "已启用"
 msgid "Enter filter"
 msgstr "输入过滤条件"
 
+msgctxt "d4lc"
 msgid "Enter name"
 msgstr "输入名称"
 
@@ -1005,6 +1006,7 @@ msgstr "设置Build颜色"
 msgid "Set color: {}"
 msgstr "设置颜色：{}"
 
+msgctxt "d4lc"
 msgid "Show All"
 msgstr "显示全部"
 
@@ -1308,8 +1310,9 @@ msgid "{} — {} variant(s)"
 msgstr "{} — {} 个变体"
 
 # SetAffix "On Any Item" switch (upstream ac69bb36 rsCapOnAnyItem /
-# rsTooltipOnAnyItem; port-only until the upstream submodule passes that
-# commit). Written without the owner, pending owner review.
+# rsTooltipOnAnyItem). Upstream keys since the submodule moved to v5.5.0.0;
+# upstream has no zh-CN value for them. Written without the owner, pending
+# owner review.
 msgid "On Any Item"
 msgstr "任意物品"
 

@@ -43,10 +43,10 @@ selected language renders in English, as upstream does.
 
 | culture | rows in the catalogue | translated |
 |---------|-----------------------|------------|
-| de-DE   | 191                   | 70         |
-| en-US   | 191                   | 191        |
-| es-ES   | 191                   | 179        |
-| fr-FR   | 191                   | 104        |
+| de-DE   | 193                   | 70         |
+| en-US   | 193                   | 193        |
+| es-ES   | 193                   | 179        |
+| fr-FR   | 193                   | 104        |
 | zh-CN   | 517                   | 517        |
 
 The importer prints the current counts.
@@ -58,8 +58,9 @@ strings the port uses; the project owner translated the rest, in
 `port/zh-CN.po` (hand-written, merged by the importer). Four title-bar labels
 (`d4lc on GitHub` and the three `Diablo4Companion` link labels) were written
 without the owner and are pending owner review, as are the eleven build
-import strings of the unified URL row and the import progress panel (the
-last block of `port/zh-CN.po`). The file covers:
+import strings of the unified URL row and the import progress panel and the
+two Set Affix "On Any Item" strings (`rsCapOnAnyItem`, `rsTooltipOnAnyItem`;
+the last blocks of `port/zh-CN.po`). The file covers:
 
 - the upstream keys that have no zh-CN value, and
 - every port-only string.

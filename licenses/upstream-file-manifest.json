@@ -5,183 +5,185 @@
     "branch": "master",
     "local_path": "upstream/Diablo4Companion",
     "last_reviewed_commit": "d508a473515fb6239a93a7a1a146b7ad007f01b1",
-    "last_reviewed_release": "v5.4.0.0"
+    "last_reviewed_release": "v5.4.0.0",
+    "source_commit": "d2c737ce5b3150282a58ee3af5a8134571799ac2",
+    "source_release": "v5.5.0.0"
   },
   "source_config": "config/upstream-files.toml",
   "items": [
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.deDE.json",
-      "sha256": "a03c1875a543ed7176cc31ccf0889aaf81a8131e78a870ebfcbbbf8ae99dd5c0",
-      "bytes": 1210883
+      "sha256": "09916c2853aae3f4515285a6a3babcb1b6f2a99027d8889b868d670be1c69d02",
+      "bytes": 1311912
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.enUS.json",
-      "sha256": "49519f7fed0d633ca2db2eebb01f44fb36eab26c43094961faffbbd23ac8a72c",
-      "bytes": 1255981
+      "sha256": "3eed5678f2ac0566119d83ce00e1ee443ee0107f2879f9e46ee2ea68e9e96143",
+      "bytes": 1275795
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.esES.json",
-      "sha256": "de6512195616ce4b985b93e7d7f3c599930df924707174627f1e3c7c4105db5c",
-      "bytes": 1210733
+      "sha256": "83c78bf90e4b4adfbb5aa60d31dfea8dc7b9c013c33c116abd50c84e1c1eed12",
+      "bytes": 1312562
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.esMX.json",
-      "sha256": "85d3bb8fd11660f5a028c4238e841f7d3f5117a03dcac381fb5509afeed34033",
-      "bytes": 1207709
+      "sha256": "ca572298c7c2fa03cbc7127c9ce58058ead085d19499a77869ab99e16ff7e9d6",
+      "bytes": 1310303
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.frFR.json",
-      "sha256": "597fabbfe95205824d984c15dff7b21e5a907db81e091c139ceef18fa48dc68c",
-      "bytes": 1240467
+      "sha256": "3fcf0cf5937e63e8e2703ef2549ab3e01d381404b1756dbe581fc55b25f51b62",
+      "bytes": 1347152
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.itIT.json",
-      "sha256": "f46ce365292088beeb6e841329f513fb0c00979a0e7867e0a32e0538a5df70df",
-      "bytes": 1196995
+      "sha256": "e451d9d11ca0d019e05e850d343a9c083c5b90e7cec16537712b20eb7a667c15",
+      "bytes": 1301640
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.jaJP.json",
-      "sha256": "92ab19b4e856f4954386d9575afe9cd7fbe1e1e8bf79ce2bca41c752c15c41dc",
-      "bytes": 1212571
+      "sha256": "ccbefc15354aeabbf54d097c1f69d46b0b832a17d7e4e9fad58a77ddbd8c1bca",
+      "bytes": 1307092
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.koKR.json",
-      "sha256": "9ac4f52a082d4517f1f699b01fddda74b62aff46c48ebe771a319ec347731eb1",
-      "bytes": 1189513
+      "sha256": "2880aa536a23dcf3fd1466826a8cdcab835fb854b1ebd37d9c90e9bbb96ad84f",
+      "bytes": 1289998
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.plPL.json",
-      "sha256": "8ec8ce3d5c236b24710658e652c55d6861c3c984e915ed1311e44a71f471444d",
-      "bytes": 1213151
+      "sha256": "de3400172294995731d5b28a9b95651ccb52b5271ca5b9b0683e7fc1ab10a2d8",
+      "bytes": 1314504
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.ptBR.json",
-      "sha256": "a04fc54be833a9de6c0e58d05bf4ceb8fe03d965b3c54e707b008393b639ca81",
-      "bytes": 1204940
+      "sha256": "df77b62e5ef4fb7b629eddd98d71d482f6a01edf71a8844fdf2dfb6e9f1549e8",
+      "bytes": 1306353
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.ruRU.json",
-      "sha256": "0088295e0c52c903d720ded8792417408e5f72141c8bf50d3a4cf0b41fc751c5",
-      "bytes": 1305710
+      "sha256": "8d4825ee3528da8660682f82bb18c0e1b3f79743cd5b62b96e3f98a81367497d",
+      "bytes": 1418909
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.trTR.json",
-      "sha256": "02c7f9bc8d40dd025474fb5c01e2e74ecc1b6985efee699d63d14eaf2b261968",
-      "bytes": 1192479
+      "sha256": "959693e132badd9f8b47ea8b2ff07429eab61e542110911bdb9be614cfb09b8f",
+      "bytes": 1292398
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.zhCN.json",
-      "sha256": "5959064468dc027b8acc40615871040ff341b43e63779d5176cb2b644e5c17e1",
-      "bytes": 1187459
+      "sha256": "466cbac56cd2c26de68c4a55e468f7edc9c24c8e6861da5fa770299d1fdde66b",
+      "bytes": 1280307
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Affixes.zhTW.json",
-      "sha256": "77bd865fa1d135bd155b6468ac6c83e274bf1d7f504ec327fa9262dc56ddb4fd",
-      "bytes": 1175469
+      "sha256": "a2eea5b7bb6d0d121bc443563525610228750cef6b3dd3f51108d9f44027ada1",
+      "bytes": 1271442
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.deDE.json",
-      "sha256": "6fb32803dedeaf3414b7ee40545eff767a1d9b7f46367d0812f8bc96a75c9c04",
-      "bytes": 440728
+      "sha256": "0fe77053f333fafc26a8069b7c5ceb09d40945b1f1cd8f258e2fa60643866163",
+      "bytes": 582630
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.enUS.json",
-      "sha256": "3292c217581eca2c953dab6e197b021b90f9a0c740338c4f6ea3b158b55567e1",
-      "bytes": 531252
+      "sha256": "4ef5b2e7aa4f8285bc0566e67dcb381886429dc5405ae1f82eb62bd077d40c1c",
+      "bytes": 531638
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.esES.json",
-      "sha256": "ca9ab1782c42a798b7a2431a09062f11dc0ba61a006cb26713ac44c0a88e5855",
-      "bytes": 434264
+      "sha256": "180ac39618336a6b1d48a99aaac341153c3df72bd7d6f23bce57064578b76786",
+      "bytes": 574114
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.esMX.json",
-      "sha256": "53ac8baaca850d53a521ffc20d02b9db6c90620467beacf499070e2f8829c5a2",
-      "bytes": 436375
+      "sha256": "03e89760976d4399578e6b03e7ab9fbf19be67451a4d1e06d4851ca57ca2af31",
+      "bytes": 578273
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.frFR.json",
-      "sha256": "5d3cf62fd1c2b92e622c472f44f08631fe30e5820270333d2acaf91609bed6db",
-      "bytes": 468388
+      "sha256": "2c2f80e593c6f0697afcb111b4185f7fd7daee710b803bcf10eda7499632eace",
+      "bytes": 624335
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.itIT.json",
-      "sha256": "65599744ad79a3987cb3de47ebe32e8a60be53d48c91d24718845ab3a2cd86d0",
-      "bytes": 430042
+      "sha256": "70150e48cad20b0488a37d3a8a20d4675216a76ce1be67a8136427b2f160b1c1",
+      "bytes": 569839
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.jaJP.json",
-      "sha256": "c8c0abcd47a1632dd9af3475ec108c96e734dba0810157b8f60ec3eb511d9374",
-      "bytes": 448844
+      "sha256": "1dc8d065379e307a6e6df5265f0e265fc066ad46c4058ac5dc5038f466e972b8",
+      "bytes": 585545
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.koKR.json",
-      "sha256": "caae3af0270a871203e64947e92425b97a8bc59b2419e32c9cc3f6acea847032",
-      "bytes": 436889
+      "sha256": "65572c6f449db3299b765d5df4405955c44bac370c57c57fe792dd2c64c50bae",
+      "bytes": 575524
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.plPL.json",
-      "sha256": "5f64bc75bcb5129e8f7ca9f749297cbf772a8cc7f076d983bb1f1ae5d56e6c42",
-      "bytes": 442266
+      "sha256": "be760e5443df78db7493fa36b3e447b32279789ba49ab3ae4bbd4a92a583b15c",
+      "bytes": 583066
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.ptBR.json",
-      "sha256": "302609c59ea93903f788504d14d0972911da5863ba6b32bdfe3ab668596a4eae",
-      "bytes": 420965
+      "sha256": "a9fa304ce8435b91c2a54225c1422f9a431fb2f5a0387ef6da2a055523783d57",
+      "bytes": 557144
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.ruRU.json",
-      "sha256": "a09b6eea2f6faf687174f8e9481432bd07fe37d527eb93881cc925c4b0349453",
-      "bytes": 563695
+      "sha256": "fcfdded469b1ee7d610098850ea2201eb768beaa4486eac52051431348fbc70f",
+      "bytes": 747590
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.trTR.json",
-      "sha256": "1581bffc8f4755a95235dbc394979f4fe2599b04998fad5fc0ae582387b9cc95",
-      "bytes": 426999
+      "sha256": "426d577e28b325233be47119c19d256e8a3fff8eb82dd19855819de2b19b9314",
+      "bytes": 562406
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.zhCN.json",
-      "sha256": "f9c3936c4de5efd151b3bf985f2b217c0d08a9ff5c1517bcbade4d16f270f979",
-      "bytes": 400548
+      "sha256": "9d1001aac46e3011356d54f69a4c2d8071baa0bdfc919d8a36fabf8aa1b34b44",
+      "bytes": 528761
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Aspects.zhTW.json",
-      "sha256": "f5e8fb0b0abbc01d4f932d01d6690b9fc0cc60db7a6e77a07f2cde98bfd5fed8",
-      "bytes": 400012
+      "sha256": "614bf7cfe18f219bd251c3baa7e4c2bbc10148a51d929c3835ae7f0b14e3fd2e",
+      "bytes": 525769
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.deDE.json",
-      "sha256": "8e2dc9d4bb2b7aea3b48a137bc9e9d27fc5ee318865b1b7c9c20e0918cfedc69",
-      "bytes": 43809
+      "sha256": "a688fb675a9883284ea05c9246b07316e6d0b017b2c0bc84895aaa56fcaf50ae",
+      "bytes": 43077
     },
     {
       "category": "data_globs",
@@ -192,80 +194,80 @@
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.esES.json",
-      "sha256": "57823a9306dd5b632b6fa2cbccb97448139aa3356a4841d1c9e20a12745bbe77",
-      "bytes": 41843
+      "sha256": "7ed6cc5d543689274d16960b426e5e756ecc9cba9b661cb62a0295521fb801a8",
+      "bytes": 41439
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.esMX.json",
-      "sha256": "180f9a91512ff9df305e0f0b7b5cabff6b858eb6d447a7052db54626392cade0",
-      "bytes": 41975
+      "sha256": "23c8a1ab2bb37afbf506c91e46d468f3950e0e756a4dd2666cdab480d0b09db7",
+      "bytes": 41567
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.frFR.json",
-      "sha256": "acb6c68818654853999ec4485b905340ba1049eeb8d8420621d640785ca506ad",
-      "bytes": 41600
+      "sha256": "ddbcfe80cc58cd74ce1730d53c54eb6ef0abd31913244f168b51b1cb53d2106f",
+      "bytes": 41228
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.itIT.json",
-      "sha256": "0a9f04172e182a3693c91a92400c6fee4d232420dfb3d1857798f4e7f3b51e8b",
-      "bytes": 42233
+      "sha256": "16f742c34e3b79a79b08dd3fc49a04de7ad926c18b4eb532d70fc488d0776874",
+      "bytes": 41939
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.jaJP.json",
-      "sha256": "e1b0b803eb1850e34e22ba756fac715eb68d8d3c8b8783e009b8e393fcbbca04",
-      "bytes": 43774
+      "sha256": "11aba566becbfe9a43308cd138ffae1817294dc8d9dae60cf3b1324bce04a1ab",
+      "bytes": 42838
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.koKR.json",
-      "sha256": "339b0ad95907839798e337bd5ef8e7bfea083265b87fb0ef156ac66f9d6e1fcc",
-      "bytes": 40672
+      "sha256": "e562720709da5dd5cc98b6ca8ae815aab5a31c747b23d3bd01738a09e22376e2",
+      "bytes": 40280
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.plPL.json",
-      "sha256": "7cfe38897fcb96b0e0a2717f698aa045829524226b669c4a184665d6b029e634",
-      "bytes": 42877
+      "sha256": "e591e246bae034e16810f80e7e7aa9026b7bfc73ce537abc879cd1f6ff2514ec",
+      "bytes": 41559
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.ptBR.json",
-      "sha256": "da70d9aa2e07e8d58b7c103a559673a59672e72f4c3eb43e8a2e1843faf224f8",
-      "bytes": 41522
+      "sha256": "a7d923c40d1366f4bfb07badc6b1894548f0b102e8f9d64351d32044cdd64017",
+      "bytes": 40410
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.ruRU.json",
-      "sha256": "929bf270a54075ca0fa1d73828e8f8523d26a65a22ea101c010813b2a1633195",
-      "bytes": 53411
+      "sha256": "e23a9b423dc6e38ce406693efb6784d5c3cf08ac6916c03ca22afae6e6b2414f",
+      "bytes": 52027
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.trTR.json",
-      "sha256": "9fb2d8fa84cbd320d8b53c4ec57287b561d44aa7480b887dd2a6076462f51fe6",
-      "bytes": 23515
+      "sha256": "edcf501dbd1ac9bf96523b2ec6cc8fc08e24636f4dcb0cad45893c3ee65d262a",
+      "bytes": 23337
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.zhCN.json",
-      "sha256": "1365a8596e2a47bd051c152a6e0889aeb51bd0256c92dc01f9042933b4e8a526",
-      "bytes": 38791
+      "sha256": "aa21f3358105d6e0004018b469c6f74108e30292e76298061f2f51d3d7bee861",
+      "bytes": 38467
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ItemTypes.zhTW.json",
-      "sha256": "77042366637da5078a7bdbaeae6d719377ed66639e5ca602fa49b69b9d48c7f5",
-      "bytes": 39898
+      "sha256": "dffef5b9b8bd07891b58fa80e3c570b092d1b325abec674be6eec629fc82a113",
+      "bytes": 39574
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.deDE.json",
-      "sha256": "04b15bf2b26f3e4bf338f43301ccd66462b7fac7662caad7770f13be69a20a9d",
-      "bytes": 5783
+      "sha256": "546d634e5921d847a58d290ec8ad207ff2e5dc0ae5146ff454f2fb554413875b",
+      "bytes": 5737
     },
     {
       "category": "data_globs",
@@ -276,80 +278,80 @@
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.esES.json",
-      "sha256": "9e47e0b8f8ebd18d795833477e8167450a80ebbbbfbf88d2aaca0b676b57a135",
-      "bytes": 5819
+      "sha256": "635c5be213b93633dab7af46905cf6ea4e2e51b9787327d84a6cde4aeeb59d52",
+      "bytes": 5769
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.esMX.json",
-      "sha256": "8796153d9666b2ef754c37b42209f92cc44b84165558afc983d00fca270581ad",
-      "bytes": 5831
+      "sha256": "be4e18b4954630b90b4982891e8244e6f07d017ac96deedc6f1a0124c691e92b",
+      "bytes": 5779
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.frFR.json",
-      "sha256": "ce260aadbba7f338ccd3fe05bb2471bbdb0db8636443d334a4e9588352afb7f5",
-      "bytes": 5823
+      "sha256": "6cda9f2361c9d5c1bd67955b98d9f0fbe69681e7e05fbc7ace2da4974680d03a",
+      "bytes": 5778
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.itIT.json",
-      "sha256": "ed603781a0a3945916002a77d696a60eeb4fe0f9bca6660b95b3db13ddab1f84",
-      "bytes": 5817
+      "sha256": "849ab0af0c3074c706531de8ea7fa35ca6785e38c44656059dda0f4e5dfe7f96",
+      "bytes": 5754
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.jaJP.json",
-      "sha256": "64027698ef1584c4214ae91c514599470cee1f32a8329bb8264475ac636325a1",
-      "bytes": 5742
+      "sha256": "18c3cc5f95c536eb717653a7dc508816156da307932f4928e7403be216a9cb8d",
+      "bytes": 5688
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.koKR.json",
-      "sha256": "fd29c7ae105bd683a62a7a3d3f8b1297e8eddac14bb63a3c51a1645754c6b071",
-      "bytes": 5740
+      "sha256": "77e0c3fad999f83f1839d061d9a3c2e950e8a44948a74e4d52a8b192976fbf5f",
+      "bytes": 5667
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.plPL.json",
-      "sha256": "24032bf008b0fb54750ef3e3b7689ca1ac057a7ace1518b35b9dcb628e88a7f2",
-      "bytes": 5802
+      "sha256": "e21b7aa63dc2ecdadfe73d6ee71eb704ab15725941aebba81bfe39685bf02272",
+      "bytes": 5748
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.ptBR.json",
-      "sha256": "de468ab6fbe7852a757696627a44b6ecdd5887d1de117d05f4ffde7a3c0921cb",
-      "bytes": 5836
+      "sha256": "d90173c92d80d70a9c0349b902c35fc23c8f43b9d0614875e4f7a1a414daca69",
+      "bytes": 5790
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.ruRU.json",
-      "sha256": "731af8e7260b7a5d759192616e695eac5cc491b3d9fa0f1cb27ce2cefb6378bc",
-      "bytes": 6642
+      "sha256": "043f4b3341e22a5d5271a1d1fc4b2c645170b3929e3f20fa8e1e98acb4ffae1d",
+      "bytes": 6653
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.trTR.json",
-      "sha256": "c158cee8ce60dbcb2fe195da031b0ae91c17fe7949207dd09e6766b148a37e8c",
-      "bytes": 5713
+      "sha256": "df7458609d5d843bff223d6e3837d87470a22a729b409fc83037fab5814adc2c",
+      "bytes": 5653
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.zhCN.json",
-      "sha256": "ac0112857ef6bc44675249b7e8bee813dfeb38cd3d67eff2e845bee01133b14b",
-      "bytes": 5565
+      "sha256": "f223982aecb63445550c89c70373b93f3a57a296d28669d10937bc8f1627584e",
+      "bytes": 5457
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonBoards.zhTW.json",
-      "sha256": "bcbdf301df2f48f93b9efe5a77f9e66de603441f794215425b43c469d746b245",
-      "bytes": 5550
+      "sha256": "ff2cd4557c5cfe098264a89e3a0d9f384cddeea6e69b0b79fbe1937b396d163f",
+      "bytes": 5457
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.deDE.json",
-      "sha256": "b15da15c156af35962771d074437d20d83dae042745f6837d9f75e6c5a882932",
-      "bytes": 10189
+      "sha256": "89dc55dc21f0e633814c997285f1d9f8b3e04c8a3f9df69f3863cd819c9f7763",
+      "bytes": 12001
     },
     {
       "category": "data_globs",
@@ -360,80 +362,80 @@
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.esES.json",
-      "sha256": "6f5562b3c45f5a603962c78758060bcfadc6d99be63c7a36c056e248fa0b09f0",
-      "bytes": 10195
+      "sha256": "0308520d5818233421e809d4764b591e3a2c00b0ebc3254b8652e63b4853175a",
+      "bytes": 12029
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.esMX.json",
-      "sha256": "7d5ea608b9f5e8df7cfdc2a92e89e5768eeaf534a914bddf19e38c961f36fdbd",
-      "bytes": 10267
+      "sha256": "bc1d861b10d53ae8a714f494e30cdc9281c78ad97659b27cb81867e5bb808b1d",
+      "bytes": 12093
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.frFR.json",
-      "sha256": "0d7176bbef33dac7f603c69e87e690b6e5c5fa0fb074b189613d233f869fefaa",
-      "bytes": 10323
+      "sha256": "5988066a1515f8bb70008ba5159812f9809259ca80d507f68c55248de00c9472",
+      "bytes": 12170
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.itIT.json",
-      "sha256": "c5686a6a320829719b66e3d54b75eb6c6c270c5f50234228d8141f105dc43184",
-      "bytes": 10355
+      "sha256": "ad58a200ba70712b57b1422d69e321f57bf3633f43087982e29f06c08b69e233",
+      "bytes": 12187
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.jaJP.json",
-      "sha256": "cd990ef49f505737ded62a1d0004c628a41ca702445c4f2e55a77c0b35979a93",
-      "bytes": 10125
+      "sha256": "14b7a0f61ecc4c5f1adc29372d9323d0d48a8387d7a28fdbff3312ab5a2e9b86",
+      "bytes": 11944
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.koKR.json",
-      "sha256": "26ad2dc72100ac87194b25ebfa14ad465b4aa506a1c4701f36691f84d78271b8",
-      "bytes": 10125
+      "sha256": "bd7a0d3773c30d6bf1bf4bbe1434d768dd44c468c1525059507cada5c1ae2443",
+      "bytes": 11929
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.plPL.json",
-      "sha256": "f61943a9976b0c2aa9abe3d1b49be731a14b875a3631016a452466dcbbffc8cf",
-      "bytes": 10326
+      "sha256": "a0de72c2920ee52e11605025be12a459216aa65b4f3a4e1e1ccab8462be29ab2",
+      "bytes": 12158
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.ptBR.json",
-      "sha256": "ce5d0937f026124f072de1a10a6694820c731f59f7854ef86756be15e01d6270",
-      "bytes": 10225
+      "sha256": "9fb64ef40d0f7d1977d903486e9bd8fa50e61225b7fbda0a9aaac6cb09739247",
+      "bytes": 12066
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.ruRU.json",
-      "sha256": "33da27c88a7f73df8fe3a0e806b727d9911ab88ed8d99e18becf0b3b203e7f25",
-      "bytes": 11307
+      "sha256": "7d2c2410282a00e042bd1990d56045f321178fe1060105fc3b091bb767dea56d",
+      "bytes": 13347
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.trTR.json",
-      "sha256": "0b9fdd2723bcbbcb4ca0c265863fd111fe5d09cb0fda5e43666a046d11655974",
-      "bytes": 10170
+      "sha256": "69f5b47480ca62bc813da4c12bc258b3592d2f0fab21fe1f527134ed80b32fc7",
+      "bytes": 11984
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.zhCN.json",
-      "sha256": "dc2d7bd56eed813279228915478ccfa9723881995427276797f94176a0dc1c2e",
-      "bytes": 9963
+      "sha256": "868bf3f8b61c01fd3f7df0e679b3412b5d87af7fd5ec07eb852927b60c5caf40",
+      "bytes": 11716
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/ParagonGlyphs.zhTW.json",
-      "sha256": "e6503002ecf983031401b8d693bd6cde590b4736f4251552d502b6fbac2cdf89",
-      "bytes": 9945
+      "sha256": "f49d88d52df33f3d873c69e0aa70eb158705f453e1259b524ef6949be3c3624d",
+      "bytes": 11719
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.deDE.json",
-      "sha256": "00d4c3f4bc8917e962d22d07625bea25cfeecb0de6f39d4c39b878147dd90048",
-      "bytes": 28788
+      "sha256": "8ff74d30944e715f28bf0c718d562deb9ac782a72b42d62e106dc1e0310d32c7",
+      "bytes": 28750
     },
     {
       "category": "data_globs",
@@ -444,242 +446,242 @@
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.esES.json",
-      "sha256": "520a8b6bec5ca584ef14a3745c02189fe9f9160e7ee995599e488a27608c4094",
-      "bytes": 28075
+      "sha256": "7ff3dddda8d03cbeadfa6693363d676fba6efed8494dfc6bc6dbddeda7075950",
+      "bytes": 27926
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.esMX.json",
-      "sha256": "e022756226ff51ad7134c632185ce72f55d4395ef40eb222b2679bdeb11e5310",
-      "bytes": 28408
+      "sha256": "aa88c2b8b90e031511ab386932c637ceb55d90f9a4e6781e21e46c8a592104df",
+      "bytes": 28417
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.frFR.json",
-      "sha256": "0f3520ee7a503c9c89e66b16eb0267eb2cee6e36708a66db4bd725828e49c8a2",
-      "bytes": 31278
+      "sha256": "524b6cff4dcd6970f316b632d85b8ba01d01a588156535ba834b64f78fbc49d7",
+      "bytes": 31292
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.itIT.json",
-      "sha256": "2d991185c7c654a3deb20d5dfb835db2ea46248838b81af4a8d2ed9c939ba88c",
-      "bytes": 27412
+      "sha256": "338874e3585bd03e8d735986559ccdcc89c0ab4419a3b0eb07222632eaad698d",
+      "bytes": 27106
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.jaJP.json",
-      "sha256": "bf9a2eff228c71812e69dbbbfa1abf035d8a7eadd9612508ae94f8917cf6377f",
-      "bytes": 29340
+      "sha256": "7eda44d94345f9f858f221d55dcab55f630169e38bf85f01786b88afd235dc2a",
+      "bytes": 29244
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.koKR.json",
-      "sha256": "47005dea99479788280eeed2fbb9710fce53670692ba5ba30d3e306e3a721496",
-      "bytes": 28065
+      "sha256": "fdb155372128de15e1fa4a5f384ff18c05c76a552a92c3aeadce2717446cb253",
+      "bytes": 28122
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.plPL.json",
-      "sha256": "39b367506573361d41ca11419ba1d5c27f0330b3fc66b7acc506e2c998a9334f",
-      "bytes": 27840
+      "sha256": "c51277e92b423b2ed95eb46f4196eca838f069fb789ce0d851761b58c863033d",
+      "bytes": 27771
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.ptBR.json",
-      "sha256": "6ac32ca6538786a8d4efd21d761833db1e957cba3b247de4c9cc5106d876848b",
-      "bytes": 26586
+      "sha256": "730cfde4f2e34d5a0c4ffe6cd80ca9e8f84bd7d83effef3c2802283e5541b24f",
+      "bytes": 26346
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.ruRU.json",
-      "sha256": "83b7febdfdb1f2a215fd5f978d987ba333f756f83421846462f777bbb3d73d0f",
-      "bytes": 37777
+      "sha256": "c2ba8e671828f5a0c2d5bb65fe48262b87dbc7439be1e962d89ddcb9421e0bb8",
+      "bytes": 37579
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.trTR.json",
-      "sha256": "22f79ee2333a86f43bb4ad3c294cdfb8deacf56393070a7482d69245198fd78c",
-      "bytes": 28131
+      "sha256": "b1a9dca0f56f6e120c061225109f3997dabeea57b15657b701533260f75cf9ce",
+      "bytes": 28074
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.zhCN.json",
-      "sha256": "bc11ccedba4a540b958fac25914ad769e085a572fcc3a459e7750844f2f97f9a",
-      "bytes": 25859
+      "sha256": "1297cd3a7ec61ef76eaaca7cb57d6d02f8c4b6ef24f4807228f0687fcd6a66b4",
+      "bytes": 25766
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Runes.zhTW.json",
-      "sha256": "f04524993af96c5d8485faf637d342a67b9dfa8fd176ba40f83c372c4aa1ecb5",
-      "bytes": 25827
+      "sha256": "ec4f19f40b95d7299110b7de5d29f6de7ac645ea07d082fdc12bb87391db04a3",
+      "bytes": 25644
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.deDE.json",
-      "sha256": "b7a22f8542bac1d2605141d895aafa45719a2001e15c62aaba738efb894b3c5e",
-      "bytes": 92915
+      "sha256": "e9db829739481fdb85bc74e077a9f83887ad710ed91a0da56dcf9cbe2267976c",
+      "bytes": 101845
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.enUS.json",
-      "sha256": "3fb253c2c17ef56c16d788a0fc20dda657fd1202229d055f6d4272e1c99f7b06",
-      "bytes": 93138
+      "sha256": "9debf035eba46b2dc95fda8076b04a58d771458197370bef4ceadcc942db13cb",
+      "bytes": 95568
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.esES.json",
-      "sha256": "b052a4721b85c396d11ad02cc7168f8d3a36d13d252d7ced5aab6de065b81f8d",
-      "bytes": 93353
+      "sha256": "83219791dcebfa9610c9d61e51409b724e1d4550a53f8cfec47b9304a8d87662",
+      "bytes": 102096
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.esMX.json",
-      "sha256": "656084b7d80c1805967161175d4056a567a027c77422006a60815bd406a8059f",
-      "bytes": 93521
+      "sha256": "69560be5d72e346eb6b62a921f8926e87a88ac810a911e7b54b8d7bb65ba6ab3",
+      "bytes": 102164
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.frFR.json",
-      "sha256": "317468c2d70f76dd04993af8047b60bb02826c70009c15b79ac9910ef1ea3371",
-      "bytes": 98139
+      "sha256": "f7ada14ef45efffc4c1fbeb82cfd72f318cca39d72b4001194b5e81b25783157",
+      "bytes": 107556
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.itIT.json",
-      "sha256": "3cec42a097d64cdf3b9b1bb926bd73f0ed91bb0c6463ca7070e58a0385c4d8e3",
-      "bytes": 93190
+      "sha256": "c3f89c2afa7e278dea3c9eb72f638a7ec15588922baabadfa697a7379aa3c6af",
+      "bytes": 102037
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.jaJP.json",
-      "sha256": "2081ed66907aa83ca723d4e59efdadb192b080d935c789b3788dabbc479f3be6",
-      "bytes": 97494
+      "sha256": "449ff87c2c9d77ead67e16ce3b4d4b2efc20453ca80b8753f617adc168f41e97",
+      "bytes": 106599
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.koKR.json",
-      "sha256": "016ebf5a0fae17bab101274e448ef896382c1abe5a0d4d5d518c9ed8c557fd16",
-      "bytes": 94975
+      "sha256": "ca11d23ed6347fcc348ea39ce8d3d286772ebcb6c336a0d4466e8e1f65b578a9",
+      "bytes": 104230
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.plPL.json",
-      "sha256": "46bda2f5f302ac66132f981e5eee942a698fe2b7463b98f68b261c3a1b2f8923",
-      "bytes": 93080
+      "sha256": "defd62c59d11fd9b05beeb8bb84e88ecc6096c2b8dca326ad8b56ac372520e14",
+      "bytes": 101996
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.ptBR.json",
-      "sha256": "044eda452a0d708bcd672d825fbd79973aaafadbdfba50b683cf6c5454576cf2",
-      "bytes": 90894
+      "sha256": "f0c8f4dca33e56c4c7bd1065861425418a5f2ce93796997d8e8403b994e57b68",
+      "bytes": 99570
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.ruRU.json",
-      "sha256": "508ed8bbf8d2abbf6935a46c612e078d519467a2bf79f11b21e201246d5a3d67",
-      "bytes": 116363
+      "sha256": "a00d5476d4aff20d07a83d0bf1cf54eabc92dac3fa998cf6c7581e6dfba67e9c",
+      "bytes": 127283
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.trTR.json",
-      "sha256": "5850670a4cc73da283ac2e2f995db8af88aaf9d19c1b37db2e216c6fe0257f1e",
-      "bytes": 93078
+      "sha256": "a32527fd0d9460b20ee3d794dae65c385618209831b39d0586a67cec5fcd1f22",
+      "bytes": 101872
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.zhCN.json",
-      "sha256": "90244dd1d35ec6638a9d3bf44179b3e1fcd27b75e920ade7e174de627acc7f7a",
-      "bytes": 88261
+      "sha256": "c318c227ae34c3fcdbe8ebde21d56024136a9c325f3d33c009120794c5c0c60e",
+      "bytes": 96787
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Sigils.zhTW.json",
-      "sha256": "589bb958823d658ef8740d14877752f272e37e1ad377b9d45290e1d63c8ad412",
-      "bytes": 86804
+      "sha256": "03bd39b765bf321ca5ccb42fb3bda4e24d603b8a935bf0a859d89714ba0ffd83",
+      "bytes": 95147
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.deDE.json",
-      "sha256": "d8456da021be5d50b371a4d85188f7b53d001768c57403d7b0baeaed46e524ec",
-      "bytes": 239023
+      "sha256": "f625ada2a8b98d44ea23f70dfc610f54f228c420b4df6beaf1343bc2b17969ed",
+      "bytes": 448903
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.enUS.json",
-      "sha256": "1226120e18c66b1034acf2dcfbc40c449c1c72dd73041fb1abfae917bf1bb84b",
-      "bytes": 403055
+      "sha256": "b0766474ab89f414d83e3402a9a32a8afe39e52ce7c023a38877fafe2c064f8c",
+      "bytes": 406509
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.esES.json",
-      "sha256": "1b9b4279fbb5f81816cc707ee85775c6c36ae9b2aaf0707b3fb3fd0b5caba608",
-      "bytes": 233906
+      "sha256": "72d4c1ada089c649d81ae7ad3afaf85dfe125d57cdb2ec09dbfa31e27fd5eaa3",
+      "bytes": 436468
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.esMX.json",
-      "sha256": "da77aa290b3ff4d5e9e87673dcd9e433cff44e9136a0e297541faa1a19ca0667",
-      "bytes": 235873
+      "sha256": "522e8342f073e619e15dc93a95d132942cfdf706bc26c87f5518a52c02fb3333",
+      "bytes": 442895
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.frFR.json",
-      "sha256": "5522f493fdc372a5efde0553a9674ec6813c60e72aa4696bf2aa514f1d6cb8d6",
-      "bytes": 255788
+      "sha256": "39da01c3b85c1d51615b428991b621b6e3a67e99ceacd0283819b2b0c6240fab",
+      "bytes": 474387
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.itIT.json",
-      "sha256": "419d88da2b4cd016609bc5ccb134258c78b8f05ccfc3ddbab43cb531a03108cf",
-      "bytes": 232460
+      "sha256": "70c316a03d59ffb90299156dcded317d3182b24d0d7f53448f5af6fa3fcd2d6b",
+      "bytes": 436951
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.jaJP.json",
-      "sha256": "28b69e49dfa12b385fda7c465315fdc48b1f4e8d63d06e5d15944d77cbe1fa89",
-      "bytes": 246997
+      "sha256": "62d6b244ccf84249b97017ef64da4e530d60409e8a3ccfc7987522c9825c8e2b",
+      "bytes": 465495
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.koKR.json",
-      "sha256": "c10b879ee509c6495c37f546a1827924d11eec92c5b97ccebd02d08ce73615c0",
-      "bytes": 236402
+      "sha256": "72b3055c36e0dde69731f8260f1f99fa9cb30705f8ce4bee9015250df02b1353",
+      "bytes": 442911
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.plPL.json",
-      "sha256": "1747368f5b6d07a7c9d17ac58117fde3b02bd6ad6737ef2bbfd362c497357069",
-      "bytes": 238583
+      "sha256": "ba30f7f1a1c5cede4e620c0db9475caccb2db9b5c001a9f4bbbbec0d3855d9f1",
+      "bytes": 445040
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.ptBR.json",
-      "sha256": "5bb58051887a432c6237ca7e1f3a2bd0dc88271692aa6e157233c1449daa99c1",
-      "bytes": 226498
+      "sha256": "42e5e0325e891991be20206700bc928a5b681ccf8c39c20467502f47b62df1d8",
+      "bytes": 423875
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.ruRU.json",
-      "sha256": "2f4d52dde227f6ccc1e887e32481d784a86b65a4b75e71c1e783aadc120230ab",
-      "bytes": 314964
+      "sha256": "9eea7f66598e24bf4a9399b0546fba8b29885a03a45073eb34aa10a6983436fb",
+      "bytes": 580047
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.trTR.json",
-      "sha256": "4da80612d0a182a5bb03429b6fd1f0ca8539b5e7f98d9dd30d9bd543f3ca4a5a",
-      "bytes": 230961
+      "sha256": "fd48cc80c6c5842d4d96cf2b7f1a58b7108b0249894f0e89924d1bdfb024320b",
+      "bytes": 430407
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.zhCN.json",
-      "sha256": "e1b5fa30bbc398ce0d39dc26b8a1cffda755208be089f36c42f6a0c2ff5ab556",
-      "bytes": 216889
+      "sha256": "ce65d138bd230ef53cdea53a25307cae849418075c3555a95eb00721db7c3c66",
+      "bytes": 414027
     },
     {
       "category": "data_globs",
       "source_path": "D4Companion/Data/Uniques.zhTW.json",
-      "sha256": "ac5f1374dbf764698d7cc9048632a9fe14dea76a5c81d786fe053f73209af4f4",
-      "bytes": 212605
+      "sha256": "3e7952e3e8bd3f1d05e7d3b0b5910345c7836061d29847504b842992da4e4e33",
+      "bytes": 399242
     },
     {
       "category": "entities",
@@ -1194,8 +1196,8 @@
     {
       "category": "services",
       "source_path": "D4Companion.Services/BuildsManagerMobalytics.cs",
-      "sha256": "f96e860e2f410e91b1bfd6cdf9bf0a04e132ad5ece8f5dc90d77c9ebbb1bb382",
-      "bytes": 63964
+      "sha256": "a7aa1b4c111a576a543a21ec9f87bb1c4f90465f2e1babecc6f97686ea8614d6",
+      "bytes": 64193
     },
     {
       "category": "services",
@@ -1244,6 +1246,12 @@
       "source_path": "D4Companion/ViewModels/AffixViewModel.cs",
       "sha256": "3931260cffc0f60aeccf29ed322c882e0886bfea92d19cb4f77b8903aec4a0da",
       "bytes": 70612
+    },
+    {
+      "category": "ui_globs",
+      "source_path": "D4Companion/ViewModels/DashboardViewModel.cs",
+      "sha256": "fe18a9ee7b72c1b02c2f1d4273adc7ac98e14158a19141d6f8c9250914d39e79",
+      "bytes": 15690
     },
     {
       "category": "ui_globs",
@@ -1308,8 +1316,8 @@
     {
       "category": "ui_globs",
       "source_path": "D4Companion/ViewModels/Dialogs/ImportAffixPresetViewModel.cs",
-      "sha256": "731770934585102508a24669b7418b88b90afad410ac225180bf30108545b6b0",
-      "bytes": 71451
+      "sha256": "bdf01317ad702b3967a0eeacd0313d8e080071c0de602da6c6b60aa0d7bf5ac6",
+      "bytes": 71547
     },
     {
       "category": "ui_globs",
@@ -1374,8 +1382,8 @@
     {
       "category": "ui_globs",
       "source_path": "D4Companion/ViewModels/Dialogs/SetAffixViewModel.cs",
-      "sha256": "94d54a841e8c11b6de2d740df7c82449b8fd76a9d57513833b90f71cfe2a2baa",
-      "bytes": 12281
+      "sha256": "3022a4b714cdd18c430511c5f6c2d37d850302166af2146a5f2bbb72609ad818",
+      "bytes": 13835
     },
     {
       "category": "ui_globs",
@@ -1445,6 +1453,12 @@
     },
     {
       "category": "ui_globs",
+      "source_path": "D4Companion/ViewModels/Entities/ThumbnailPersistentVM.cs",
+      "sha256": "e240674909382caeeeba44eef3e5640d5b70bb7893d7d4cde5ffca71acc51ba4",
+      "bytes": 5775
+    },
+    {
+      "category": "ui_globs",
       "source_path": "D4Companion/ViewModels/Entities/TradeItemVM.cs",
       "sha256": "47beba5ee9625a69792be206a9f93c898e6a429fca44289ca9ab007ca4401283",
       "bytes": 4349
@@ -1464,14 +1478,20 @@
     {
       "category": "ui_globs",
       "source_path": "D4Companion/ViewModels/MainWindowViewModel.cs",
-      "sha256": "b0cf01904a8e7edd1b14bab3684b97eb717987de9b91ed8c0d529041bfff1d64",
-      "bytes": 19977
+      "sha256": "57a975193cbaf9485ed8b780599ae388504d283eef02364b5bc763270011f1fd",
+      "bytes": 20062
     },
     {
       "category": "ui_globs",
       "source_path": "D4Companion/ViewModels/SettingsViewModel.cs",
       "sha256": "46f9947289900872cc2d36acfcd84105f6b3b28b0e52ed90c19b19a29d9cc441",
       "bytes": 21860
+    },
+    {
+      "category": "ui_globs",
+      "source_path": "D4Companion/ViewModels/ThumbnailWindowViewModel.cs",
+      "sha256": "b0b411f945418f3fcea8b2923874043aa8ccb78e0dff59456ced9e5a74d246ea",
+      "bytes": 8818
     },
     {
       "category": "ui_globs",
@@ -1484,6 +1504,12 @@
       "source_path": "D4Companion/Views/AffixView.xaml",
       "sha256": "9fc56bda346ae96aa926e97e95111eaaa3ee3955e7cf2d63428c5fc1cc528de5",
       "bytes": 150525
+    },
+    {
+      "category": "ui_globs",
+      "source_path": "D4Companion/Views/DashboardView.xaml",
+      "sha256": "96c9280aa7bb93e824576439fd8bffaf7d0702cf8aff81e88212ab7ba3527850",
+      "bytes": 19977
     },
     {
       "category": "ui_globs",
@@ -1602,8 +1628,8 @@
     {
       "category": "ui_globs",
       "source_path": "D4Companion/Views/Dialogs/SetAffixView.xaml",
-      "sha256": "356f37252548cdad9e648a912e6233e7fb6bc8380be99a2d5ac2530f99224c46",
-      "bytes": 11642
+      "sha256": "93978f42609b1848d2808f26d2071700e8c345a6a45468cbf17f80a68442cb7d",
+      "bytes": 11754
     },
     {
       "category": "ui_globs",
@@ -1638,14 +1664,20 @@
     {
       "category": "ui_globs",
       "source_path": "D4Companion/Views/MainWindow.xaml",
-      "sha256": "c2eca7f065204733731880cb2c5b1da2d099fa1d4f1eb3ca36c85b5679075973",
-      "bytes": 9079
+      "sha256": "c43235d24b605c91ba4cf9d1e5d8941d28ec56d7d341b791bd00da6c78b45d58",
+      "bytes": 9433
     },
     {
       "category": "ui_globs",
       "source_path": "D4Companion/Views/SettingsView.xaml",
       "sha256": "3e61e84980cf7dfc39dbd33dcd94b980400bbef6cf82499dd1a06aee038c884d",
       "bytes": 27028
+    },
+    {
+      "category": "ui_globs",
+      "source_path": "D4Companion/Views/ThumbnailWindow.xaml",
+      "sha256": "afe8d5acfe944fa056fe6b873b0c17ad5bd500f77ea34938d1bcc235bd43f63c",
+      "bytes": 1064
     },
     {
       "category": "ui_globs",
@@ -1662,8 +1694,8 @@
     {
       "category": "wiki_globs",
       "source_path": ".github/wiki/Home.md",
-      "sha256": "f59802c17aed338425cc2f2864d19c8e6ce214db954a2e84400946433cfafdeb",
-      "bytes": 2253
+      "sha256": "09bbcf92953f39e85ca8b6977408a1234142b1c1a28e9cc842e97aee6c213570",
+      "bytes": 2378
     },
     {
       "category": "wiki_globs",
@@ -1691,6 +1723,12 @@
     },
     {
       "category": "wiki_globs",
+      "source_path": ".github/wiki/How-to-use-the-dashboard-overlay.md",
+      "sha256": "fed13d7b997c6730c1ef8c10b463ce790b93fa7140a5aedbe2200c063d36c9ea",
+      "bytes": 1424
+    },
+    {
+      "category": "wiki_globs",
       "source_path": ".github/wiki/How-to-use-the-merge-feature.md",
       "sha256": "cbdcad11cb23b7a5564481c3e1f470f16227e00068766168f60504ba5e241739",
       "bytes": 609
@@ -1715,7 +1753,7 @@
     },
     {
       "category": "wiki_globs",
-      "source_path": ".github/wiki/How-to-use-the-tuning-prim-hints.md",
+      "source_path": ".github/wiki/How-to-use-the-tuning-prism-hints.md",
       "sha256": "ce89ec1aa1a0f94039b0133b714720a18c653f7b9c4a1a205d3938ce298275a2",
       "bytes": 770
     },

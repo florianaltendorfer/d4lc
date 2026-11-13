@@ -345,10 +345,10 @@ pub(super) fn catalog_scenarios(client: &McpClient, window: McpHandle, root: Mcp
         let state = arc.lock().expect("app state lock");
         let catalog = state.affix_catalog.as_ref().expect("loaded catalog");
         for (kind, expected) in [
-            (d4lc_rules::CatalogKind::Affix, 894),
+            (d4lc_rules::CatalogKind::Affix, 905),
             (d4lc_rules::CatalogKind::Aspect, 523),
-            (d4lc_rules::CatalogKind::Sigil, 333),
-            (d4lc_rules::CatalogKind::Unique, 306),
+            (d4lc_rules::CatalogKind::Sigil, 335),
+            (d4lc_rules::CatalogKind::Unique, 309),
             (d4lc_rules::CatalogKind::Rune, 52),
         ] {
             assert_eq!(
