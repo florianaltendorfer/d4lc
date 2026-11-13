@@ -4,6 +4,8 @@ use std::process::{Command, ExitCode};
 use clap::{Parser, Subcommand};
 
 mod locales;
+#[cfg(test)]
+mod lockfile_audit;
 
 #[derive(Parser)]
 #[command(about = "Run the repository's development gates")]

@@ -89,6 +89,30 @@ ignore = [
   # ttf-parser (sctk-adwaita >= 0.12), or when a ttf-parser vulnerability
   # advisory is published.
   "RUSTSEC-2026-0192",
+  # pin-utils 0.1.0 is unmaintained (informational, archived upstream; no
+  # patched release). Path: slint-build / i-slint-renderer-skia 1.18.1 ->
+  # spin_on 0.1.1 (latest) -> pin-utils. spin_on only busy-polls Slint's own
+  # futures at build time and in the renderer; it never handles network,
+  # preset-archive or capture data. Re-evaluate when a Slint release drops
+  # spin_on or spin_on drops pin-utils (Slint 1.18.1 is the latest release
+  # as of 2026-11-13), or when a pin-utils vulnerability advisory is
+  # published.
+  "RUSTSEC-2026-0441",
+  # zvariant / zvariant_derive / zbus_names 5.x / 4.x are unmaintained
+  # (informational; merged into zbus 6, no patched 5.x release). Path: zbus 5,
+  # which i-slint-backend-winit 1.18.1 requires directly (zbus "5.14.0") and
+  # through accesskit_winit 0.33 -> accesskit_unix 0.22, and which ksni 0.3
+  # (tray), ashpd 0.11 (rfd) and ashpd 0.13 (GlobalShortcuts portal) also
+  # use. These crates (de)serialize messages on the local session D-Bus
+  # (accessibility bus, StatusNotifier tray, xdg portals); no network,
+  # preset-archive or capture data reaches them. Moving only the direct
+  # zbus/ashpd dependencies to zbus 6 would add a second D-Bus stack without
+  # removing these crates. Re-evaluate when a Slint release moves its winit
+  # backend and accesskit_unix to zbus >= 6, or when a vulnerability
+  # advisory is published for any of the three crates.
+  "RUSTSEC-2026-0370",
+  "RUSTSEC-2026-0371",
+  "RUSTSEC-2026-0372",
 ]
 
 [bans]

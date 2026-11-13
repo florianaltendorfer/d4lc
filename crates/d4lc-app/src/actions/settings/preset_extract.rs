@@ -198,7 +198,14 @@ fn validate_entries(
                 "preset archive '{archive_name}' entry {index} is unreadable: {error}"
             ))
         })?;
-        let name = entry.name();
+        // zip >= 9 decodes the name fallibly (UTF-8, else CP437); a name it
+        // cannot decode is refused like any other unreadable entry.
+        let name = entry.name().map_err(|error| {
+            PresetInstallError::InvalidArchive(format!(
+                "preset archive '{archive_name}' entry {index} has an unreadable name: {error}"
+            ))
+        })?;
+        let name: &str = &name;
         if name.len() > MAX_ENTRY_PATH_BYTES {
             return Err(PresetInstallError::LimitExceeded {
                 what: "entry path length (bytes)",
@@ -280,7 +287,14 @@ fn extract_archive_entries(
                 "preset archive entry {index} is unreadable: {error}"
             ))
         })?;
-        let name = entry.name().to_string();
+        let name = entry
+            .name()
+            .map_err(|error| {
+                PresetInstallError::InvalidArchive(format!(
+                    "preset archive entry {index} has an unreadable name: {error}"
+                ))
+            })?
+            .into_owned();
         let relative = Path::new(name.trim_end_matches('/'))
             .strip_prefix(root_dir)
             .map_err(|_| PresetInstallError::UnsafePath(format!("entry '{name}' left its root")))?
@@ -826,7 +840,7 @@ mod tests {
             if entry.is_file() {
                 let mut contents = Vec::new();
                 entry.read_to_end(&mut contents).unwrap();
-                expected.insert(entry.name().to_string(), contents);
+                expected.insert(entry.name().unwrap().into_owned(), contents);
             }
         }
         let temp = root_with_zip("1080p_SMF.zip", &bytes);
@@ -934,24 +948,24 @@ mod tests {
         }
     }
 
+    /// The refusal zip >= 9 raises for an entry stream longer than its
+    /// declared uncompressed size.
+    fn is_declared_size_refusal(error: &PresetInstallError) -> bool {
+        matches!(error, PresetInstallError::InvalidArchive(m)
+            if m.contains("larger than its declared uncompressed size"))
+    }
+
     #[test]
     fn lying_entry_metadata_does_not_bypass_the_limits() {
-        // Declared 100 bytes per entry; the streams hold the real data.
+        // Declared 100 bytes per entry; the streams hold the real data. The
+        // zip reader (>= 9) refuses the first stream that outgrows its
+        // declaration, so nothing is staged.
         let zeros = vec![0_u8; MAX_EXTRACTED_FILE_BYTES as usize + 1];
         let mut single = zip_bytes(&[("1080p_X/a.png", &zeros)], DEFLATE);
         patch_declared_sizes(&mut single, 100);
         let temp = root_with_zip("1080p_X.zip", &single);
         let error = super::extract_preset(temp.path(), "1080p_X.zip").unwrap_err();
-        assert!(
-            matches!(
-                error,
-                PresetInstallError::LimitExceeded {
-                    what: "extracted file size (bytes)",
-                    ..
-                }
-            ),
-            "{error}"
-        );
+        assert!(is_declared_size_refusal(&error), "{error}");
         assert!(images_tree(&temp).is_empty());
 
         let chunk = vec![0_u8; 7 * 1024 * 1024];
@@ -960,9 +974,18 @@ mod tests {
             .iter()
             .map(|n| (n.as_str(), chunk.as_slice()))
             .collect();
-        let mut total = zip_bytes(&entries, DEFLATE);
-        patch_declared_sizes(&mut total, 100);
-        replace_zip(&temp, "1080p_X.zip", &total);
+        let honest_total = zip_bytes(&entries, DEFLATE);
+        let mut lying_total = honest_total.clone();
+        patch_declared_sizes(&mut lying_total, 100);
+        replace_zip(&temp, "1080p_X.zip", &lying_total);
+        let error = super::extract_preset(temp.path(), "1080p_X.zip").unwrap_err();
+        assert!(is_declared_size_refusal(&error), "{error}");
+        assert!(images_tree(&temp).is_empty());
+        assert_no_work_dir(&temp);
+
+        // Honest metadata within the per-file limit: the import's own
+        // counter on the decompressed bytes stops the total.
+        replace_zip(&temp, "1080p_X.zip", &honest_total);
         let error = super::extract_preset(temp.path(), "1080p_X.zip").unwrap_err();
         assert!(
             matches!(
@@ -1046,6 +1069,40 @@ mod tests {
             "{error}"
         );
         assert!(images_tree(&temp).is_empty());
+    }
+
+    /// RUSTSEC-2026-0429 input shape (synthetic): a symlink entry whose
+    /// declared size is huge. `zip::ZipArchive::extract` aborted on it; the
+    /// preset import never calls `extract` and refuses the symlink from the
+    /// central directory before any entry data is read or allocated.
+    #[test]
+    fn a_symlink_entry_with_a_huge_declared_size_is_refused_unread() {
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        writer
+            .start_file(
+                "1080p_X/config.json",
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+        writer.write_all(b"{}").unwrap();
+        writer
+            .add_symlink(
+                "1080p_X/link",
+                "../../outside",
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+        let mut bytes = writer.finish().unwrap().into_inner();
+        patch_declared_sizes(&mut bytes, 0xFFFF_FFFE);
+        let (temp, before) = installed_sample();
+        replace_zip(&temp, "1080p_X.zip", &bytes);
+        let error = super::extract_preset(temp.path(), "1080p_X.zip").unwrap_err();
+        assert!(
+            matches!(&error, PresetInstallError::UnsafePath(m) if m.contains("symlink")),
+            "{error}"
+        );
+        assert_eq!(images_tree(&temp), before);
+        assert_no_work_dir(&temp);
     }
 
     #[test]
