@@ -781,3 +781,43 @@ msgstr "On Any Item"
 #. rsTooltipOnAnyItem
 msgid "Affix can be placed on any item."
 msgstr "Affix can be placed on any item."
+
+#. rsCapDashboard
+msgid "Dashboard"
+msgstr "Dashboard"
+
+#. rsTooltipToggleDashboardOverlayOn
+msgid "Disabled the in-game dashboard overlay."
+msgstr "Disabled the in-game dashboard overlay."
+
+#. rsTooltipUpdateScreenshot
+msgid "Update screenshot."
+msgstr "Update screenshot."
+
+#. rsCapEnterName
+msgid "Enter name"
+msgstr "Enter name"
+
+#. rsTooltipAddThumbnail
+msgid "Add new thumbnail."
+msgstr "Add new thumbnail."
+
+#. rsMsgConfirmDeleteThumbnail
+msgid "Are you sure you want to delete thumbnail:"
+msgstr "Are you sure you want to delete thumbnail:"
+
+#. rsCapConfirmDelete
+msgid "Confirm deletion"
+msgstr "Confirm deletion"
+
+#. rsCapSource
+msgid "Source"
+msgstr "Source"
+
+#. rsCapDestination
+msgid "Destination"
+msgstr "Destination"
+
+#. rsCapShowAll
+msgid "Show All"
+msgstr "Show All"

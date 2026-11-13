@@ -1,6 +1,7 @@
 //! d4lc-gui crate.
 
 pub mod affix;
+pub mod dashboard;
 pub mod debug;
 pub mod dialog;
 pub mod logging;
@@ -17,6 +18,9 @@ use d4lc_config::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GuiTabKind {
     CurrentItem,
+    /// Upstream `DashboardView` (MainWindow.xaml: between Affixes and
+    /// Trading, icon `MonitorDashboard`).
+    Dashboard,
     AffixPresets,
     TradeImports,
     Debug,
@@ -1111,6 +1115,10 @@ pub fn required_tabs() -> Vec<GuiTab> {
         GuiTab {
             kind: GuiTabKind::CurrentItem,
             label: "Current item".to_string(),
+        },
+        GuiTab {
+            kind: GuiTabKind::Dashboard,
+            label: "Dashboard".to_string(),
         },
         GuiTab {
             kind: GuiTabKind::AffixPresets,

@@ -1318,3 +1318,39 @@ msgstr "任意物品"
 
 msgid "Affix can be placed on any item."
 msgstr "词缀可出现在任意物品上。"
+
+# Dashboard screen (upstream DashboardView, v5.5.0.0: rsCapDashboard,
+# rsTooltipToggleDashboardOverlayOn, rsTooltipUpdateScreenshot,
+# rsCapEnterName, rsTooltipAddThumbnail, rsCapConfirmDelete,
+# rsMsgConfirmDeleteThumbnail, rsCapSource, rsCapDestination, rsCapShowAll).
+# Upstream has no zh-CN value for them. Written without the owner, pending
+# owner review.
+msgid "Dashboard"
+msgstr "仪表板"
+
+msgid "Disabled the in-game dashboard overlay."
+msgstr "已禁用游戏内仪表板覆盖。"
+
+msgid "Update screenshot."
+msgstr "更新截图。"
+
+msgid "Enter name"
+msgstr "输入名称"
+
+msgid "Add new thumbnail."
+msgstr "添加新缩略图。"
+
+msgid "Confirm deletion"
+msgstr "确认删除"
+
+msgid "Are you sure you want to delete thumbnail:"
+msgstr "确定要删除缩略图："
+
+msgid "Source"
+msgstr "来源"
+
+msgid "Destination"
+msgstr "目标"
+
+msgid "Show All"
+msgstr "显示全部"

@@ -429,6 +429,9 @@ fn wire_screen_actions(
     // ── Wire trade screen actions ────────────────────────────────
     wiring::wire_trade_actions(app, Arc::clone(app_state));
 
+    // ── Wire dashboard screen actions ────────────────────────────
+    wiring::wire_dashboard_actions(app, Arc::clone(app_state), config_root.to_path_buf());
+
     // ── Wire logging screen actions ──────────────────────────────
     wiring::wire_logging_actions(app, Arc::clone(app_state));
 
@@ -588,6 +591,7 @@ fn seed_version_caption(app: &AppWindow) {
 fn map_tab_label(tab: &GuiTab) -> String {
     match (tab.kind, tab.label.as_str()) {
         (GuiTabKind::CurrentItem, _) => i18n::tr("Current Item"),
+        (GuiTabKind::Dashboard, _) => i18n::tr("Dashboard"),
         (GuiTabKind::AffixPresets, _) => "Affix Presets".to_string(),
         (GuiTabKind::TradeImports, _) => "Trade Imports".to_string(),
         (GuiTabKind::Debug, _) => i18n::tr("Debug"),

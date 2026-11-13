@@ -924,6 +924,122 @@ fn wire_affix_config_dialog_channels(
 }
 
 /// Wire logging screen callbacks.
+/// Wire the dashboard screen (upstream `DashboardView`): startup
+/// hydration from `Config/Dashboard.json` and the stored screenshot, then
+/// every screen command to `actions::dashboard`.
+pub fn wire_dashboard_actions(
+    app: &AppWindow,
+    app_state: Arc<Mutex<AppState>>,
+    config_root: PathBuf,
+) {
+    {
+        let mut state = lock_state(&app_state);
+        actions::dashboard::hydrate_dashboard(app, &mut state, &config_root);
+    }
+    let root = Arc::new(config_root);
+
+    macro_rules! on {
+        ($setter:ident, |$app:ident, $state:ident, $root:ident $(, $arg:ident : $ty:ty)*| $body:expr) => {{
+            let app_weak = app.as_weak();
+            let app_state = Arc::clone(&app_state);
+            let root = Arc::clone(&root);
+            app.$setter(move |$($arg: $ty),*| {
+                if let Some($app) = upgrade_app(&app_weak) {
+                    let mut $state = lock_state(&app_state);
+                    let $root: &std::path::Path = root.as_path();
+                    let _ = $root;
+                    $body;
+                }
+            });
+        }};
+    }
+
+    on!(
+        on_dashboard_name_edited,
+        |app, state, root, text: slint::SharedString| {
+            actions::dashboard::handle_dashboard_name_edited(&app, &mut state, &text)
+        }
+    );
+    on!(on_dashboard_add, |app, state, root| {
+        let _ = actions::dashboard::handle_dashboard_add(&app, &mut state, root);
+    });
+    on!(
+        on_dashboard_select,
+        |app, state, root, name: slint::SharedString| {
+            actions::dashboard::handle_dashboard_select(&app, &mut state, &name)
+        }
+    );
+    on!(
+        on_dashboard_toggle_enabled,
+        |app, state, root, name: slint::SharedString| {
+            actions::dashboard::handle_dashboard_toggle_enabled(&app, &mut state, root, &name)
+        }
+    );
+    on!(
+        on_dashboard_delete,
+        |app, state, root, name: slint::SharedString| {
+            actions::dashboard::handle_dashboard_delete(&app, &mut state, &name)
+        }
+    );
+    on!(
+        on_dashboard_source_toggled,
+        |app, state, root, active: bool| {
+            actions::dashboard::handle_dashboard_source_toggled(&app, &mut state, active)
+        }
+    );
+    on!(
+        on_dashboard_destination_toggled,
+        |app, state, root, active: bool| {
+            actions::dashboard::handle_dashboard_destination_toggled(&app, &mut state, active)
+        }
+    );
+    on!(
+        on_dashboard_show_all_toggled,
+        |app, state, root, active: bool| {
+            actions::dashboard::handle_dashboard_show_all_toggled(&app, &mut state, active)
+        }
+    );
+    on!(
+        on_dashboard_field_edited,
+        |app, state, root, index: i32, value: f32| {
+            actions::dashboard::handle_dashboard_field_edited(&app, &mut state, root, index, value)
+        }
+    );
+    on!(
+        on_dashboard_pointer_pressed,
+        |app, state, root, x: f32, y: f32, width: f32, height: f32| {
+            actions::dashboard::handle_dashboard_pointer_pressed(
+                &app, &mut state, x, y, width, height,
+            )
+        }
+    );
+    on!(
+        on_dashboard_pointer_moved,
+        |app, state, root, x: f32, y: f32, width: f32, height: f32| {
+            actions::dashboard::handle_dashboard_pointer_moved(
+                &app, &mut state, x, y, width, height,
+            )
+        }
+    );
+    on!(on_dashboard_pointer_released, |app, state, root| {
+        actions::dashboard::handle_dashboard_pointer_released(&app, &mut state, root)
+    });
+    on!(
+        on_dashboard_pointer_double_clicked,
+        |app, state, root, x: f32, y: f32, width: f32, height: f32| {
+            actions::dashboard::handle_dashboard_pointer_double_clicked(
+                &app, &mut state, root, x, y, width, height,
+            )
+        }
+    );
+    on!(on_dashboard_update_screenshot, |app, state, root| {
+        actions::dashboard::handle_dashboard_update_screenshot(&app, &mut state, root)
+    });
+    on!(on_dashboard_toggle_overlay, |app, state, root| {
+        actions::dashboard::handle_dashboard_power_button(&app, &mut state)
+    });
+}
+
 pub fn wire_logging_actions(app: &AppWindow, app_state: Arc<Mutex<AppState>>) {
     let app_weak = app.as_weak();
     let state_clone = Arc::clone(&app_state);

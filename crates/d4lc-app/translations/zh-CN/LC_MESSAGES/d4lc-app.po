@@ -3,7 +3,7 @@
 # Source sha256: 5a709d909eaed46b5c751dee9248c9bb0fdab0dc3dd11d4922b77b6e8bc46b8b
 # Upstream: d2c737ce5b3150282a58ee3af5a8134571799ac2 (v5.5.0.0)
 # Port translations: crates/d4lc-app/translations/port/zh-CN.po
-# Port translations sha256: d0835735ca2ac3f23bef3cb4fcbe35bd2a049dd7292276840eb94a73e1262f37
+# Port translations sha256: 1556f09e431eb6060eed814379302dbc84eab7f20fc1980d28a4f70f4960ba93
 msgid ""
 msgstr ""
 "Project-Id-Version: d4lc-app\n"
@@ -884,6 +884,56 @@ msgstr "任意物品"
 #. d4lc translation, not from upstream
 msgid "Affix can be placed on any item."
 msgstr "词缀可出现在任意物品上。"
+
+#. rsCapDashboard
+#. d4lc translation, not from upstream
+msgid "Dashboard"
+msgstr "仪表板"
+
+#. rsTooltipToggleDashboardOverlayOn
+#. d4lc translation, not from upstream
+msgid "Disabled the in-game dashboard overlay."
+msgstr "已禁用游戏内仪表板覆盖。"
+
+#. rsTooltipUpdateScreenshot
+#. d4lc translation, not from upstream
+msgid "Update screenshot."
+msgstr "更新截图。"
+
+#. rsCapEnterName
+#. d4lc translation, not from upstream
+msgid "Enter name"
+msgstr "输入名称"
+
+#. rsTooltipAddThumbnail
+#. d4lc translation, not from upstream
+msgid "Add new thumbnail."
+msgstr "添加新缩略图。"
+
+#. rsMsgConfirmDeleteThumbnail
+#. d4lc translation, not from upstream
+msgid "Are you sure you want to delete thumbnail:"
+msgstr "确定要删除缩略图："
+
+#. rsCapConfirmDelete
+#. d4lc translation, not from upstream
+msgid "Confirm deletion"
+msgstr "确认删除"
+
+#. rsCapSource
+#. d4lc translation, not from upstream
+msgid "Source"
+msgstr "来源"
+
+#. rsCapDestination
+#. d4lc translation, not from upstream
+msgid "Destination"
+msgstr "目标"
+
+#. rsCapShowAll
+#. d4lc translation, not from upstream
+msgid "Show All"
+msgstr "显示全部"
 
 #. d4lc translation, not from upstream
 msgid "  No affixes available."

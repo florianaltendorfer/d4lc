@@ -79,10 +79,31 @@ pub fn open(app: &AppWindow, state: &mut AppState, kind: DialogKind, title: Opti
 /// has a parent dialog, that dialog is reopened (upstream keeps the dialog
 /// that opened the prompt open beneath it).
 pub fn open_confirm(app: &AppWindow, state: &mut AppState, action: ConfirmAction) {
-    let title = action.title().to_string();
+    let title = prompt_title(&action);
     open(app, state, DialogKind::Confirm, Some(title));
     state.dialog.confirm = Some(action);
     push_state_to_ui(app, state);
+}
+
+/// The prompt title. Upstream's affix prompts pass literals; the dashboard
+/// prompt passes the translated `rsCapConfirmDelete`.
+fn prompt_title(action: &ConfirmAction) -> String {
+    match action {
+        ConfirmAction::DeleteThumbnail { .. } => crate::i18n::tr("Confirm deletion"),
+        _ => action.title().to_string(),
+    }
+}
+
+/// The prompt body; the dashboard prompt translates
+/// `rsMsgConfirmDeleteThumbnail` and appends `'<name>'?`.
+fn prompt_message(action: &ConfirmAction) -> String {
+    match action {
+        ConfirmAction::DeleteThumbnail { name } => format!(
+            "{} '{name}'?",
+            crate::i18n::tr("Are you sure you want to delete thumbnail:")
+        ),
+        _ => action.message(),
+    }
 }
 
 /// Slint `dialog-confirm()` callback entry point.
@@ -168,6 +189,9 @@ fn resolve_confirm_prompt(
                 config_root,
             )
         }
+        ConfirmAction::DeleteThumbnail { name } => {
+            actions::dashboard::handle_confirm_delete_thumbnail(app, state, config_root, name)
+        }
     };
     match result {
         Ok(()) => {
@@ -206,8 +230,16 @@ pub fn handle_cancel(app: &AppWindow, state: &mut AppState) {
         DialogFamily::Hotkeys => actions::hotkeys_dialogs::handle_cancel(app, state),
         DialogFamily::BuildImport => actions::build_import_dialogs::handle_cancel(app, state),
         // Answering No drops the pending action with the closing prompt
-        // (`close` clears it); nothing else was staged to roll back.
-        DialogFamily::Confirm => {}
+        // (`close` clears it); the dashboard also forgets its pending
+        // deletion.
+        DialogFamily::Confirm => {
+            if matches!(
+                state.dialog.confirm,
+                Some(ConfirmAction::DeleteThumbnail { .. })
+            ) {
+                actions::dashboard::handle_cancel_delete_thumbnail(state);
+            }
+        }
     }
     // The prompt was shown over the dialog that opened it upstream; the
     // single-dialog host reopens that parent after the answer, so No
@@ -398,7 +430,7 @@ pub fn push_state_to_ui(app: &AppWindow, state: &AppState) {
             .dialog
             .confirm
             .as_ref()
-            .map(|action| slint::SharedString::from(action.message()))
+            .map(|action| slint::SharedString::from(prompt_message(action)))
             .unwrap_or_default(),
     );
 }

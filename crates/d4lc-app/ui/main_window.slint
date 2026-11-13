@@ -2,6 +2,7 @@ import { AffixScreen, AffixEntry, AffixRailRow, AspectEntry, SigilEntry, UniqueE
 import { Metro } from "theme.slint";
 import { Palette } from "std-widgets.slint";
 import { TradeScreen, TradeItem } from "screens/trade_screen.slint";
+import { DashboardScreen, DashboardThumbnailRow, DashboardOutline } from "screens/dashboard_screen.slint";
 import { LoggingScreen, LogEntry } from "screens/logging_screen.slint";
 import { DebugScreen, DebugArtifactRow, DebugStageRow, DebugDiagnosticRow, DebugOcrPanel } from "screens/debug_screen.slint";
 import { KeyValueRow } from "components/key_value_grid.slint";
@@ -12,6 +13,7 @@ import {
     HelpCircleOutlineIcon,
     TooltipIcon,
     ScaleBalanceIcon,
+    MonitorDashboardIcon,
     TooltipTextOutlineIcon,
     BugIcon,
     CogIcon,
@@ -468,6 +470,48 @@ export component AppWindow inherits Window {
 
     // Logging commands
     callback clear-log();
+
+    // ── Dashboard screen (upstream DashboardView) ──────────────────────
+    // Projected by `actions::dashboard::project_dashboard`; the screen is
+    // destroyed when another tab is active, so its state lives here.
+    in property <[DashboardThumbnailRow]> dashboard-thumbnails: [];
+    in-out property <string> dashboard-thumbnail-name: "";
+    in property <bool> dashboard-can-add: false;
+    in property <bool> dashboard-overlay-enabled: false;
+    in property <bool> dashboard-fields-enabled: false;
+    in-out property <bool> dashboard-source-active: true;
+    in-out property <bool> dashboard-destination-active: false;
+    in-out property <bool> dashboard-show-all: false;
+    in property <float> dashboard-source-x;
+    in property <float> dashboard-source-y;
+    in property <float> dashboard-source-width;
+    in property <float> dashboard-source-height;
+    in property <float> dashboard-destination-x;
+    in property <float> dashboard-destination-y;
+    in property <float> dashboard-destination-width;
+    in property <float> dashboard-destination-height;
+    in property <float> dashboard-opacity-value;
+    in property <image> dashboard-screenshot;
+    in property <bool> dashboard-has-screenshot: false;
+    in property <float> dashboard-image-width: 0;
+    in property <float> dashboard-image-height: 0;
+    in property <[DashboardOutline]> dashboard-outlines: [];
+    in property <string> dashboard-status: "";
+    callback dashboard-name-edited(string);
+    callback dashboard-add();
+    callback dashboard-select(string);
+    callback dashboard-toggle-enabled(string);
+    callback dashboard-delete(string);
+    callback dashboard-source-toggled(bool);
+    callback dashboard-destination-toggled(bool);
+    callback dashboard-show-all-toggled(bool);
+    callback dashboard-field-edited(int, float);
+    callback dashboard-pointer-pressed(float, float, float, float);
+    callback dashboard-pointer-moved(float, float, float, float);
+    callback dashboard-pointer-released();
+    callback dashboard-pointer-double-clicked(float, float, float, float);
+    callback dashboard-update-screenshot();
+    callback dashboard-toggle-overlay();
     // Debug commands
     callback take-screenshot();
     in-out property <float> type-area-offset-left: 5;
@@ -565,7 +609,11 @@ export component AppWindow inherits Window {
 
     // State properties
     in-out property <int> active-tab: 0;
-    in-out property <[string]> tab-labels: [@tr("Current Item"), @tr("Affix Presets"), @tr("Trade Imports"), @tr("Debug"), @tr("Settings")];
+    in-out property <[string]> tab-labels: [@tr("Current Item"), @tr("Dashboard"), @tr("Affix Presets"), @tr("Trade Imports"), @tr("Debug"), @tr("Settings")];
+    // Screen id (`active-tab`) of each rail entry, in rail order. The ids of
+    // the existing screens stay stable; the Dashboard (id 5) sits between
+    // Affixes and Trading like upstream's MainWindow.xaml menu.
+    out property <[int]> rail-tab-ids: [0, 5, 1, 2, 3, 4];
     // Selected Debug-screen pager panel (0-11). Owned by the
     // shell because the DebugScreen instance below is destroyed whenever
     // the user leaves the Debug tab (`if active-tab == 3`), which would
@@ -1164,7 +1212,9 @@ export component AppWindow inherits Window {
                     padding: 0px;
                     spacing: 0px;
 
-                    for label[idx] in tab-labels: VerticalLayout {
+                    // `idx` is the entry's screen id, `position` its rail
+                    // row (the index into the Rust-driven `tab-labels`).
+                    for idx[position] in root.rail-tab-ids: VerticalLayout {
                         spacing: 0px;
 
                         // Flexible spacer above Settings (index 4) pins it
@@ -1183,7 +1233,7 @@ export component AppWindow inherits Window {
                             // Accessibility + headless real-input test harness
                             // (testing_harness.rs finds rail entries by label).
                             accessible-role: button;
-                            accessible-label: label;
+                            accessible-label: tab-labels[position];
 
                             // The entry glyph is centred by a layout, not by
                             // `x:`/`y:` offsets; only the active entry renders.
@@ -1194,6 +1244,12 @@ export component AppWindow inherits Window {
                                     alignment: center;
 
                                     if idx == 0: TooltipIcon {
+                                        width: 24px;
+                                        height: 24px;
+                                        icon-color: idx == active-tab ? Metro.chrome-on-accent : Metro.rail-icon;
+                                    }
+
+                                    if idx == 5: MonitorDashboardIcon {
                                         width: 24px;
                                         height: 24px;
                                         icon-color: idx == active-tab ? Metro.chrome-on-accent : Metro.rail-icon;
@@ -1335,6 +1391,46 @@ export component AppWindow inherits Window {
                 edit_trade_item(item-id) => { root.edit-trade-item(item-id); }
                 remove_trade_item(item-id) => { root.remove-trade-item(item-id); }
                 open_trade_config => { root.open-trade-config(); }
+            }
+            if active-tab == 5: DashboardScreen {
+                thumbnails: root.dashboard-thumbnails;
+                thumbnail-name <=> root.dashboard-thumbnail-name;
+                can-add: root.dashboard-can-add;
+                overlay-enabled: root.dashboard-overlay-enabled;
+                fields-enabled: root.dashboard-fields-enabled;
+                source-active <=> root.dashboard-source-active;
+                destination-active <=> root.dashboard-destination-active;
+                show-all <=> root.dashboard-show-all;
+                source-x: root.dashboard-source-x;
+                source-y: root.dashboard-source-y;
+                source-width: root.dashboard-source-width;
+                source-height: root.dashboard-source-height;
+                destination-x: root.dashboard-destination-x;
+                destination-y: root.dashboard-destination-y;
+                destination-width: root.dashboard-destination-width;
+                destination-height: root.dashboard-destination-height;
+                opacity-value: root.dashboard-opacity-value;
+                screenshot: root.dashboard-screenshot;
+                has-screenshot: root.dashboard-has-screenshot;
+                image-width: root.dashboard-image-width;
+                image-height: root.dashboard-image-height;
+                outlines: root.dashboard-outlines;
+                status: root.dashboard-status;
+                name-edited(text) => { root.dashboard-name-edited(text); }
+                add => { root.dashboard-add(); }
+                select(name) => { root.dashboard-select(name); }
+                toggle-enabled(name) => { root.dashboard-toggle-enabled(name); }
+                delete(name) => { root.dashboard-delete(name); }
+                source-toggled(value) => { root.dashboard-source-toggled(value); }
+                destination-toggled(value) => { root.dashboard-destination-toggled(value); }
+                show-all-toggled(value) => { root.dashboard-show-all-toggled(value); }
+                field-edited(index, value) => { root.dashboard-field-edited(index, value); }
+                pointer-pressed(x, y, w, h) => { root.dashboard-pointer-pressed(x / 1px, y / 1px, w / 1px, h / 1px); }
+                pointer-moved(x, y, w, h) => { root.dashboard-pointer-moved(x / 1px, y / 1px, w / 1px, h / 1px); }
+                pointer-released => { root.dashboard-pointer-released(); }
+                pointer-double-clicked(x, y, w, h) => { root.dashboard-pointer-double-clicked(x / 1px, y / 1px, w / 1px, h / 1px); }
+                update-screenshot => { root.dashboard-update-screenshot(); }
+                toggle-overlay => { root.dashboard-toggle-overlay(); }
             }
             if active-tab == 2: LoggingScreen {
                 log-messages: root.log-messages;

@@ -21,6 +21,7 @@ pub mod affix_cmds;
 pub mod affix_dialogs;
 pub mod build_download;
 pub mod build_import_dialogs;
+pub mod dashboard;
 pub mod debug;
 pub mod dialogs;
 pub mod hotkeys_dialogs;

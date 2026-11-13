@@ -250,6 +250,7 @@ fn wired_test_app() -> AppWindow {
     crate::wiring::wire_affix_filters_actions(&app, Arc::clone(&app_state), config_root.clone());
     crate::wiring::wire_affix_command_actions(&app, Arc::clone(&app_state));
     crate::wiring::wire_trade_actions(&app, Arc::clone(&app_state));
+    crate::wiring::wire_dashboard_actions(&app, Arc::clone(&app_state), config_root.clone());
     crate::wiring::wire_logging_actions(&app, Arc::clone(&app_state));
     let debug_controller =
         crate::wiring::wire_runtime_actions(&app, Arc::clone(&app_state), config_root.clone());

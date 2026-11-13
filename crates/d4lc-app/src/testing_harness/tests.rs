@@ -4,6 +4,7 @@ use slint::Model as _;
 mod affix_controls;
 mod affix_surface;
 mod build_import;
+mod dashboard;
 mod entry_projection;
 mod import_management;
 mod interaction_matrix;
@@ -25,6 +26,7 @@ use build_import::{
     browser_download_gate_scenarios, build_import_url_scenarios, import_overlay_modality_scenario,
     type_into_field,
 };
+use dashboard::dashboard_scenario;
 use entry_projection::run_entry_projection_scenario;
 use import_management::{
     import_delete_edge_scenarios, local_merge_tab_scenarios, mobalytics_subtab_scenarios,
@@ -498,6 +500,17 @@ fn pilot_build_import_url() {
 fn pilot_browser_download_gates() {
     let pilot = start_pilot();
     browser_download_gate_scenarios(&pilot.client, pilot.window, pilot.root);
+    finish_pilot();
+}
+
+/// Dashboard screen by real input (upstream DashboardView): rail entry,
+/// add, aspect-ratio derivation, exclusive switches, right-click toggle and
+/// the confirmed delete, each read back from `Config/Dashboard.json`.
+#[test]
+#[ignore = "one process per pilot test: scripts/run_pilot_suite.py runs these in parallel"]
+fn pilot_dashboard() {
+    let pilot = start_pilot();
+    dashboard_scenario(&pilot.client, pilot.window, pilot.root);
     finish_pilot();
 }
 

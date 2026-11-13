@@ -688,7 +688,7 @@ fn scenario_app_language_selection(client: &McpClient, root: McpHandle) {
     let settings_tab_caption = || {
         read_ui(|app| {
             app.get_tab_labels()
-                .row_data(4)
+                .row_data(5)
                 .map(|label| label.to_string())
                 .unwrap_or_default()
         })

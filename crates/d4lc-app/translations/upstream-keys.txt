@@ -196,3 +196,13 @@ rsCapRenamePreset  # src/app_state/dialog.rs
 rsCapBuildUrlDetected  # src/actions/build_import_dialogs/gates.rs
 rsCapProfileUrlDetected  # src/actions/build_import_dialogs/gates.rs
 rsCapBuildProfileUrlMissing  # src/actions/build_import_dialogs/gates.rs
+rsCapDashboard  # main_window.slint, screens/dashboard_screen.slint
+rsTooltipToggleDashboardOverlayOn  # screens/dashboard_screen.slint
+rsTooltipUpdateScreenshot  # screens/dashboard_screen.slint
+rsCapEnterName  # screens/dashboard_screen.slint
+rsTooltipAddThumbnail  # screens/dashboard_screen.slint
+rsCapConfirmDelete  # src/actions/dialogs.rs
+rsMsgConfirmDeleteThumbnail  # src/actions/dialogs.rs
+rsCapSource  # screens/dashboard_screen.slint
+rsCapDestination  # screens/dashboard_screen.slint
+rsCapShowAll  # screens/dashboard_screen.slint
