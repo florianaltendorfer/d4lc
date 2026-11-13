@@ -16,9 +16,10 @@ use std::time::{Duration, Instant};
 use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::shape::{ConnectionExt as ShapeConnectionExt, SK, SO};
 use x11rb::protocol::xproto::{
-    AtomEnum, ClipOrdering, ConnectionExt, CreateGCAux, CreateWindowAux, ImageFormat, ImageOrder,
-    MapState, PropMode, WindowClass,
+    AtomEnum, ClipOrdering, ConnectionExt, CreateGCAux, CreateWindowAux, EventMask, ImageFormat,
+    ImageOrder, MapState, PropMode, WindowClass,
 };
+use x11rb::protocol::Event;
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as WrapperConnectionExt;
 
@@ -65,6 +66,10 @@ struct ThumbnailWindow {
     depth: u8,
     width: u16,
     height: u16,
+    /// The last composed frame (premultiplied ARGB, `width * height`);
+    /// empty until the first paint. The window has no backing store, so a
+    /// paused thumbnail is repainted from this on Expose.
+    last_frame: Vec<u32>,
 }
 
 /// Open one thumbnail window per entry (destinations with an empty size
@@ -86,7 +91,7 @@ pub fn start_dashboard_thumbnails(
         .map_err(|error| format!("game window lookup: {error}"))?
         .reply()
         .map_err(|error| format!("the game window {game_window:#x} is not available: {error}"))?;
-    let windows = create_windows(&conn, screen_num, thumbnails)?;
+    let mut windows = create_windows(&conn, screen_num, thumbnails)?;
     let ids = windows.iter().map(|entry| entry.window).collect();
     let stop = Arc::new(AtomicBool::new(false));
     let finished = Arc::new(AtomicBool::new(false));
@@ -96,7 +101,7 @@ pub fn start_dashboard_thumbnails(
         std::thread::Builder::new()
             .name("d4lc-dashboard-thumbnails".to_string())
             .spawn(move || {
-                let failure = refresh_loop(&conn, game_window, &windows, refresh, &stop);
+                let failure = refresh_loop(&conn, game_window, &mut windows, refresh, &stop);
                 for entry in &windows {
                     let _ = conn.destroy_window(entry.window);
                 }
@@ -131,7 +136,8 @@ fn create_windows(
     let mut aux = CreateWindowAux::new()
         .background_pixel(0)
         .border_pixel(0)
-        .override_redirect(1u32);
+        .override_redirect(1u32)
+        .event_mask(EventMask::EXPOSURE);
     if argb {
         let colormap = conn
             .generate_id()
@@ -176,6 +182,7 @@ fn create_windows(
                 depth,
                 width,
                 height,
+                last_frame: Vec::new(),
             }),
             Err(error) => {
                 for entry in &windows {
@@ -284,16 +291,32 @@ enum GameWindowState {
 fn refresh_loop(
     conn: &RustConnection,
     game_window: u32,
-    windows: &[ThumbnailWindow],
+    windows: &mut [ThumbnailWindow],
     refresh: Duration,
     stop: &AtomicBool,
 ) -> Option<String> {
     let mut unreadable = UnreadableWatch::new(READ_FAILURE_LIMIT);
     while !stop.load(Ordering::SeqCst) {
+        let exposed = match exposed_windows(conn) {
+            Ok(exposed) => exposed,
+            Err(reason) => return (!stop.load(Ordering::SeqCst)).then_some(reason),
+        };
         let outcome = match refresh_all(conn, game_window, windows) {
             Ok(outcome) => outcome,
             Err(reason) => return (!stop.load(Ordering::SeqCst)).then_some(reason),
         };
+        if outcome != RefreshOutcome::Painted {
+            // Paused or unreadable: the server may have lost the pixels of
+            // an exposed thumbnail; show its last frame again.
+            for entry in windows
+                .iter()
+                .filter(|entry| exposed.contains(&entry.window))
+            {
+                if let Err(reason) = repaint_last_frame(conn, entry) {
+                    return (!stop.load(Ordering::SeqCst)).then_some(reason);
+                }
+            }
+        }
         if let Some(reason) = unreadable.observe(&outcome, Instant::now()) {
             return (!stop.load(Ordering::SeqCst)).then_some(reason);
         }
@@ -305,12 +328,37 @@ fn refresh_loop(
     None
 }
 
+/// The thumbnail windows with a pending Expose event (the events are
+/// consumed; X11 errors of unchecked requests are dropped as before).
+fn exposed_windows(conn: &RustConnection) -> Result<Vec<u32>, String> {
+    let mut exposed = Vec::new();
+    while let Some(event) = conn
+        .poll_for_event()
+        .map_err(|error| format!("the X11 connection failed: {error}"))?
+    {
+        if let Event::Expose(expose) = event {
+            if !exposed.contains(&expose.window) {
+                exposed.push(expose.window);
+            }
+        }
+    }
+    Ok(exposed)
+}
+
+/// Paint the thumbnail's last frame again (nothing before the first paint).
+fn repaint_last_frame(conn: &RustConnection, entry: &ThumbnailWindow) -> Result<(), String> {
+    if entry.last_frame.is_empty() {
+        return Ok(());
+    }
+    put_pixels(conn, entry, &entry.last_frame)
+}
+
 /// One refresh of every thumbnail; a game window that is not viewable
 /// leaves the thumbnails unchanged (paused). `Err` is the reason to stop.
 fn refresh_all(
     conn: &RustConnection,
     game_window: u32,
-    windows: &[ThumbnailWindow],
+    windows: &mut [ThumbnailWindow],
 ) -> Result<RefreshOutcome, String> {
     let GameWindowState::Viewable {
         size,
@@ -320,7 +368,7 @@ fn refresh_all(
     else {
         return Ok(RefreshOutcome::Paused);
     };
-    for entry in windows {
+    for entry in windows.iter_mut() {
         match refresh_one(conn, game_window, size, origin, screen, entry) {
             Ok(()) => {}
             Err(ReadError::Connection(reason) | ReadError::Format(reason)) => return Err(reason),
@@ -386,7 +434,7 @@ fn refresh_one(
     window_size: (u32, u32),
     window_origin: (i32, i32),
     screen: (u32, u32),
-    entry: &ThumbnailWindow,
+    entry: &mut ThumbnailWindow,
 ) -> Result<(), ReadError> {
     let width = u32::from(entry.width);
     let height = u32::from(entry.height);
@@ -412,7 +460,9 @@ fn refresh_one(
         // Nothing of the source is inside the game window: transparent.
         None => vec![0; (width as usize) * (height as usize)],
     };
-    put_pixels(conn, entry, &pixels).map_err(ReadError::Connection)
+    put_pixels(conn, entry, &pixels).map_err(ReadError::Connection)?;
+    entry.last_frame = pixels;
+    Ok(())
 }
 
 /// Why reading the game window failed.

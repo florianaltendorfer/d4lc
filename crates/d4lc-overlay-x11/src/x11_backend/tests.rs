@@ -1607,6 +1607,132 @@ fn dashboard_thumbnails_pause_while_the_game_window_is_unmapped() {
     drop(thumbnails);
 }
 
+/// The paused thumbnails must keep showing their last frame when the server
+/// loses their pixels: a window stacked over a thumbnail and moved away
+/// again (the app the user alt-tabbed to, a menu, a notification) or a
+/// cleared window. Upstream's DWM thumbnails are always repainted by the
+/// compositor (ThumbnailWindow at a52216f5); on X11 without backing store
+/// the port has to repaint them itself.
+#[test]
+fn dashboard_thumbnails_keep_their_last_frame_through_an_expose_while_paused() {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{ConnectionExt, CreateWindowAux, WindowClass};
+
+    let _display_lock = display_env_lock()
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let _harness = DisplayHarness::acquire().unwrap_or_else(|reason| {
+        panic!("the dashboard thumbnail test needs an X server: {reason}")
+    });
+    let target = SyntheticTargetWindow::create(Rect {
+        x: 300,
+        y: 200,
+        width: 200,
+        height: 100,
+    })
+    .unwrap_or_else(|error| panic!("{error}"));
+    paint_halves(&target);
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let thumbnails = start_dashboard_thumbnails(
+        target.window,
+        vec![crate::DashboardThumbnail::new(
+            "Minimap",
+            Rect {
+                x: 50,
+                y: 0,
+                width: 100,
+                height: 100,
+            },
+            Rect {
+                x: 20,
+                y: 30,
+                width: 50,
+                height: 50,
+            },
+            255,
+        )],
+        std::time::Duration::from_millis(20),
+        Box::new(move |reason| {
+            let _ = sender.send(reason);
+        }),
+    )
+    .unwrap_or_else(|error| panic!("start thumbnails: {error}"));
+    let window = thumbnails.window_ids()[0];
+    let last_frame = |p: &[u32]| p[0] == 0xFFFF_0000 && p[10 * 50 + 40] == 0xFF00_00FF;
+    assert!(
+        wait_for_pixels(window, 50, 50, last_frame),
+        "the thumbnail shows the source before the game is minimised"
+    );
+
+    // Minimise the game: the thumbnails pause.
+    target
+        .conn
+        .unmap_window(target.window)
+        .unwrap_or_else(|error| panic!("{error}"));
+    target
+        .conn
+        .flush()
+        .unwrap_or_else(|error| panic!("{error}"));
+    std::thread::sleep(std::time::Duration::from_millis(200));
+
+    // Another window covers the thumbnail and goes away again.
+    let (conn, screen_num) = x11rb::rust_connection::RustConnection::connect(None)
+        .unwrap_or_else(|error| panic!("{error}"));
+    let screen = &conn.setup().roots[screen_num];
+    let cover = conn.generate_id().unwrap_or_else(|error| panic!("{error}"));
+    conn.create_window(
+        screen.root_depth,
+        cover,
+        screen.root,
+        10,
+        20,
+        80,
+        80,
+        0,
+        WindowClass::INPUT_OUTPUT,
+        screen.root_visual,
+        &CreateWindowAux::new()
+            .background_pixel(0x00FF_FFFF)
+            .override_redirect(1u32),
+    )
+    .unwrap_or_else(|error| panic!("{error}"))
+    .check()
+    .unwrap_or_else(|error| panic!("{error}"));
+    conn.map_window(cover)
+        .unwrap_or_else(|error| panic!("{error}"))
+        .check()
+        .unwrap_or_else(|error| panic!("{error}"));
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    conn.unmap_window(cover)
+        .unwrap_or_else(|error| panic!("{error}"))
+        .check()
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert!(
+        wait_for_pixels(window, 50, 50, last_frame),
+        "the paused thumbnail shows its last frame again after it was covered"
+    );
+
+    // The server clears the thumbnail (as on an exposure without backing
+    // store): it is repainted from its last frame.
+    conn.clear_area(true, window, 0, 0, 0, 0)
+        .unwrap_or_else(|error| panic!("{error}"))
+        .check()
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert!(
+        wait_for_pixels(window, 50, 50, last_frame),
+        "a cleared paused thumbnail is repainted with its last frame"
+    );
+    assert_eq!(
+        receiver.try_recv().ok(),
+        None,
+        "an exposure while paused is not a stop"
+    );
+    assert!(thumbnails.is_running());
+    let _ = conn.destroy_window(cover);
+    let _ = conn.flush();
+    drop(thumbnails);
+}
+
 /// A game window partly outside the screen: X11 GetImage needs the
 /// requested rectangle on screen (BadMatch otherwise), so the port reads
 /// the on-screen part and fills the rest black instead of stopping.

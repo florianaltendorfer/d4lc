@@ -23,7 +23,9 @@
 //! Window states (upstream's DWM windows stay open until the overlay is
 //! turned off): while the game window is not viewable (minimised, another
 //! workspace) X11 cannot read it, so the thumbnails pause with their last
-//! frame and repaint once it is viewable again; they stop on their own only
+//! frame (kept by the backend and repainted on Expose, because the windows
+//! have no backing store) and repaint from the game window once it is
+//! viewable again; they stop on their own only
 //! when the game window no longer exists, the X11 connection fails, or the
 //! viewable window stays unreadable (`READ_FAILURE_LIMIT` in the backend).
 //!
