@@ -1217,3 +1217,274 @@ fn real_x11_feature_with_display_does_not_panic() {
         assert!(!handle.status().click_through);
     }
 }
+
+/// Paint the synthetic target: left half red, right half blue (depth-24
+/// ZPixmap, 32 bits per pixel, BGRX).
+fn paint_halves(target: &SyntheticTargetWindow) {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{ConnectionExt, CreateGCAux, ImageFormat};
+
+    let gc = target
+        .conn
+        .generate_id()
+        .unwrap_or_else(|error| panic!("gc id: {error}"));
+    target
+        .conn
+        .create_gc(gc, target.window, &CreateGCAux::new())
+        .unwrap_or_else(|error| panic!("create gc: {error}"));
+    let mut data = Vec::new();
+    for _ in 0..target.height {
+        for x in 0..target.width {
+            let pixel: u32 = if x < target.width / 2 {
+                0x00FF_0000
+            } else {
+                0x0000_00FF
+            };
+            data.extend_from_slice(&pixel.to_le_bytes());
+        }
+    }
+    let depth = target.conn.setup().roots[0].root_depth;
+    target
+        .conn
+        .put_image(
+            ImageFormat::Z_PIXMAP,
+            target.window,
+            gc,
+            target.width,
+            target.height,
+            0,
+            0,
+            0,
+            depth,
+            &data,
+        )
+        .unwrap_or_else(|error| panic!("paint target: {error}"))
+        .check()
+        .unwrap_or_else(|error| panic!("paint target check: {error}"));
+    target
+        .conn
+        .flush()
+        .unwrap_or_else(|error| panic!("flush paint: {error}"));
+}
+
+/// The ARGB pixels of a thumbnail window, read back from the X server.
+fn window_pixels(window: u32, width: u16, height: u16) -> Option<Vec<u32>> {
+    use x11rb::protocol::xproto::{ConnectionExt, ImageFormat};
+    let (conn, _) = x11rb::rust_connection::RustConnection::connect(None).ok()?;
+    let reply = conn
+        .get_image(ImageFormat::Z_PIXMAP, window, 0, 0, width, height, u32::MAX)
+        .ok()?
+        .reply()
+        .ok()?;
+    Some(
+        reply
+            .data
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|chunk| u32::from_le_bytes(*chunk))
+            .collect(),
+    )
+}
+
+/// Upstream ThumbnailWindow (v5.5.0.0): a borderless topmost window at the
+/// destination rectangle (screen pixels, d2c737ce) shows the live source
+/// rectangle of the game window, scaled, with the thumbnail's opacity;
+/// turning the overlay off closes it. The port's window is click-through
+/// (empty input shape) so it never takes the game's input.
+#[test]
+fn dashboard_thumbnails_show_the_live_source_at_the_destination() {
+    use x11rb::protocol::shape::{ConnectionExt as _, SK};
+    use x11rb::protocol::xproto::ConnectionExt as _;
+
+    let _display_lock = display_env_lock()
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let _harness = DisplayHarness::acquire().unwrap_or_else(|reason| {
+        panic!("the dashboard thumbnail test needs an X server: {reason}")
+    });
+    let target = SyntheticTargetWindow::create(Rect {
+        x: 300,
+        y: 200,
+        width: 200,
+        height: 100,
+    })
+    .unwrap_or_else(|error| panic!("{error}"));
+    paint_halves(&target);
+
+    // Source: the middle 100x100 of the game window (50 red columns, 50
+    // blue); destination: 50x50 at (20, 30) on the screen.
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let thumbnails = start_dashboard_thumbnails(
+        target.window,
+        vec![crate::DashboardThumbnail::new(
+            "Minimap",
+            Rect {
+                x: 50,
+                y: 0,
+                width: 100,
+                height: 100,
+            },
+            Rect {
+                x: 20,
+                y: 30,
+                width: 50,
+                height: 50,
+            },
+            255,
+        )],
+        std::time::Duration::from_millis(20),
+        Box::new(move |reason| {
+            let _ = sender.send(reason);
+        }),
+    )
+    .unwrap_or_else(|error| panic!("start thumbnails: {error}"));
+    assert_eq!(thumbnails.window_ids().len(), 1);
+    let window = thumbnails.window_ids()[0];
+
+    let (conn, _) = x11rb::rust_connection::RustConnection::connect(None)
+        .unwrap_or_else(|error| panic!("{error}"));
+    let geometry = conn
+        .get_geometry(window)
+        .unwrap_or_else(|error| panic!("{error}"))
+        .reply()
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(
+        (geometry.x, geometry.y, geometry.width, geometry.height),
+        (20, 30, 50, 50),
+        "the stored destination is the window rectangle in screen pixels"
+    );
+    let input = conn
+        .shape_get_rectangles(window, SK::INPUT)
+        .unwrap_or_else(|error| panic!("{error}"))
+        .reply()
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert!(
+        input.rectangles.is_empty(),
+        "the thumbnail is click-through"
+    );
+
+    let deadline = Instant::now() + std::time::Duration::from_secs(3);
+    let mut pixels = None;
+    while Instant::now() < deadline {
+        pixels = window_pixels(window, 50, 50);
+        if pixels.as_ref().is_some_and(|p| p[0] == 0xFFFF_0000) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let pixels = pixels.unwrap_or_else(|| panic!("no thumbnail pixels"));
+    assert_eq!(pixels[0], 0xFFFF_0000, "left half shows the red source");
+    assert_eq!(pixels[10 * 50 + 10], 0xFFFF_0000);
+    assert_eq!(
+        pixels[10 * 50 + 40],
+        0xFF00_00FF,
+        "right half shows the blue source"
+    );
+    assert_eq!(pixels[49 * 50 + 49], 0xFF00_00FF);
+
+    // Live: repainting the game window shows up in the thumbnail.
+    {
+        use x11rb::connection::Connection;
+        use x11rb::protocol::xproto::{ChangeWindowAttributesAux, ConnectionExt};
+        target
+            .conn
+            .change_window_attributes(
+                target.window,
+                &ChangeWindowAttributesAux::new().background_pixel(0x0000_FF00),
+            )
+            .unwrap_or_else(|error| panic!("{error}"));
+        target
+            .conn
+            .clear_area(false, target.window, 0, 0, 0, 0)
+            .unwrap_or_else(|error| panic!("{error}"));
+        target
+            .conn
+            .flush()
+            .unwrap_or_else(|error| panic!("{error}"));
+    }
+    let deadline = Instant::now() + std::time::Duration::from_secs(3);
+    let mut live = false;
+    while Instant::now() < deadline && !live {
+        live = window_pixels(window, 50, 50).is_some_and(|p| p[0] == 0xFF00_FF00);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(
+        live,
+        "the thumbnail follows the game window's current pixels"
+    );
+
+    // Off: the windows close.
+    drop(thumbnails);
+    x11rb::connection::Connection::flush(&conn).ok();
+    let tree = conn
+        .query_tree(conn_root(&conn))
+        .unwrap_or_else(|error| panic!("{error}"))
+        .reply()
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert!(
+        !tree.children.contains(&window),
+        "turning the overlay off closes the thumbnail"
+    );
+    assert!(
+        receiver.try_recv().is_err(),
+        "a requested stop is not reported as a failure"
+    );
+}
+
+/// The game window going away stops the thumbnails and reports why.
+#[test]
+fn dashboard_thumbnails_stop_when_the_game_window_closes() {
+    let _display_lock = display_env_lock()
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let _harness = DisplayHarness::acquire().unwrap_or_else(|reason| {
+        panic!("the dashboard thumbnail test needs an X server: {reason}")
+    });
+    let target = SyntheticTargetWindow::create(Rect {
+        x: 0,
+        y: 0,
+        width: 64,
+        height: 64,
+    })
+    .unwrap_or_else(|error| panic!("{error}"));
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let thumbnails = start_dashboard_thumbnails(
+        target.window,
+        vec![crate::DashboardThumbnail::new(
+            "Buffs",
+            Rect {
+                x: 0,
+                y: 0,
+                width: 32,
+                height: 32,
+            },
+            Rect {
+                x: 100,
+                y: 100,
+                width: 32,
+                height: 32,
+            },
+            200,
+        )],
+        std::time::Duration::from_millis(20),
+        Box::new(move |reason| {
+            let _ = sender.send(reason);
+        }),
+    )
+    .unwrap_or_else(|error| panic!("start thumbnails: {error}"));
+    drop(target);
+    let reason = receiver
+        .recv_timeout(std::time::Duration::from_secs(3))
+        .unwrap_or_else(|_| panic!("closing the game window must stop the thumbnails"));
+    assert!(
+        reason.contains("game window"),
+        "reason names the cause: {reason}"
+    );
+    assert!(!thumbnails.is_running());
+}
+
+fn conn_root(conn: &x11rb::rust_connection::RustConnection) -> u32 {
+    use x11rb::connection::Connection;
+    conn.setup().roots[0].root
+}

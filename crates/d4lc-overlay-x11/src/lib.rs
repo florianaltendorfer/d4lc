@@ -24,6 +24,8 @@ use std::fmt;
 /// composite as premultiplied ARGB32 images.
 pub mod shape;
 pub mod text;
+/// Dashboard thumbnails (upstream DWM thumbnail windows).
+pub mod thumbnail;
 
 mod handle;
 mod menu;
@@ -39,6 +41,11 @@ pub use menu::{menu_interaction_zone, OverlayMenuState};
 pub use render::{
     build_descriptor_render_ops, build_render_ops, color_pixel, overlay_color_pixel,
     text_wrap_policy, RenderPlan,
+};
+pub use thumbnail::{clip_source_rect, compose_thumbnail, DashboardThumbnail};
+#[cfg(feature = "real-x11")]
+pub use x11_backend::thumbnails::{
+    start_dashboard_thumbnails, DashboardThumbnails, ThumbnailStopCallback,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

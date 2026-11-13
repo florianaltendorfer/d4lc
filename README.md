@@ -49,6 +49,8 @@ traffic.
 - Keeps Diablo4Companion's settings and preset JSON shapes.
 - Imports builds from D2Core, D4Builds, Maxroll, Mobalytics and InfinityBuilds.
 - Also ports the trade and paragon overlays.
+- Ports the dashboard: thumbnails that show a part of the game window (the
+  minimap, buffs, ...) at another place on the screen (X11).
 
 The deliberate boundary is simple: d4lc reads pixels and draws another window.
 It never sends input to Diablo IV and never talks to Blizzard's servers.
@@ -77,6 +79,7 @@ window tracking, hotkeys and overlay are native Linux implementations.
 | Overlay | SHAPE for click-through input | `zwlr_layer_shell_v1` |
 | Game-window tracking | direct X11 | KDE Plasma protocol only |
 | Global hotkeys | X11 grabs | GlobalShortcuts portal |
+| Dashboard thumbnails | override-redirect windows fed by XGetImage | X11 game window (XWayland) only |
 | Status | primary target | experimental |
 
 KDE Plasma and wlroots compositors can provide layer shell. GNOME/Mutter does
@@ -97,6 +100,7 @@ that every feature is production-ready:
 - Not all character classes, builds, resolutions or game languages have been
   tested in a live game session.
 - Trading and the trade overlay have not been validated end to end.
+- The dashboard thumbnails have not been validated in a live game session.
 - Rune recognition and data coverage still need live-game validation.
 - Wayland has automated protocol coverage, but no live-game acceptance pass.
 - Windows has not been tested; this release provides Linux binaries only.
@@ -278,7 +282,9 @@ directory.
 The pinned parity target is Diablo4Companion `v5.4.0.0`; the reviewed commit is
 recorded in [`upstream.lock`](upstream.lock). Game data (including the tuning
 prism hints) and upstream UI strings already come from `v5.5.0.0`
-(`source_commit` in the lock); the `v5.5.0.0` dashboard is not ported yet.
+(`source_commit` in the lock). The `v5.5.0.0` dashboard is ported for X11:
+its thumbnails read the game's X11 client window, so covered parts of the game
+window and a game without an X11 window (native Wayland) cannot be shown.
 Imported assets are hashed in
 [`assets/provenance/asset-manifest.json`](assets/provenance/asset-manifest.json).
 

@@ -260,6 +260,8 @@ pub struct AppState {
     /// Set when `Config/Dashboard.json` could not be read: saves are
     /// refused so the file is never replaced by a partial list.
     pub dashboard_load_error: Option<String>,
+    /// The running dashboard thumbnails (live overlay), if any.
+    pub dashboard_session: crate::actions::dashboard::DashboardSession,
 }
 
 /// The capture-engine publication of one runtime start: the Debug row's
@@ -358,6 +360,7 @@ impl AppState {
             dashboard: d4lc_gui::dashboard::DashboardViewModel::new(Vec::new()),
             dashboard_image: None,
             dashboard_load_error: None,
+            dashboard_session: crate::actions::dashboard::DashboardSession::default(),
         }
     }
 

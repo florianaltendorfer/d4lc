@@ -1035,9 +1035,39 @@ pub fn wire_dashboard_actions(
     on!(on_dashboard_update_screenshot, |app, state, root| {
         actions::dashboard::handle_dashboard_update_screenshot(&app, &mut state, root)
     });
-    on!(on_dashboard_toggle_overlay, |app, state, root| {
-        actions::dashboard::handle_dashboard_power_button(&app, &mut state)
-    });
+    // The power button. A stop the thumbnails report on their own reaches
+    // the UI thread later; the generation drops a report of an older
+    // session (the user may have toggled again meanwhile).
+    {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        let app_weak = app.as_weak();
+        let app_state = Arc::clone(&app_state);
+        let generation = Arc::new(AtomicU64::new(0));
+        app.on_dashboard_toggle_overlay(move || {
+            let Some(app) = upgrade_app(&app_weak) else {
+                return;
+            };
+            let current = generation.fetch_add(1, Ordering::SeqCst) + 1;
+            let on_stop: Box<dyn FnOnce(String) + Send> = {
+                let app_weak = app.as_weak();
+                let app_state = Arc::clone(&app_state);
+                let generation = Arc::clone(&generation);
+                Box::new(move |reason: String| {
+                    let _ = app_weak.upgrade_in_event_loop(move |app| {
+                        if generation.load(Ordering::SeqCst) != current {
+                            return;
+                        }
+                        let mut state = lock_state(&app_state);
+                        actions::dashboard::handle_dashboard_thumbnails_stopped(
+                            &app, &mut state, &reason,
+                        );
+                    });
+                })
+            };
+            let mut state = lock_state(&app_state);
+            actions::dashboard::handle_dashboard_power_button(&app, &mut state, on_stop);
+        });
+    }
 }
 
 pub fn wire_logging_actions(app: &AppWindow, app_state: Arc<Mutex<AppState>>) {

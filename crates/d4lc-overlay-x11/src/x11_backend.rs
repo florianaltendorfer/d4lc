@@ -1212,5 +1212,8 @@ fn triangle_points_from_rect(rect: Rect) -> [x11rb::protocol::xproto::Point; 3] 
     ]
 }
 
+/// Dashboard thumbnail windows (upstream DWM thumbnails).
+pub(crate) mod thumbnails;
+
 #[cfg(test)]
 mod tests;

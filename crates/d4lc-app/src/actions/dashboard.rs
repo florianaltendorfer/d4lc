@@ -23,6 +23,12 @@
 //! - An unreadable `Dashboard.json` is reported on the Logging screen and
 //!   never overwritten: every save is refused until the file is fixed
 //!   (upstream throws while constructing the manager).
+//! - The live overlay shows X11 thumbnail windows
+//!   (`d4lc_overlay_x11::start_dashboard_thumbnails`, see its module notes):
+//!   click-through, destination in screen pixels, source read from the
+//!   game's client window. Without a game window the overlay stays off and
+//!   the status line says why (upstream returns silently and, when the game
+//!   is gone while the overlay is on, leaves its windows open).
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -417,33 +423,6 @@ pub fn handle_dashboard_toggle_overlay(
     result
 }
 
-/// The power button: look for the game window, then toggle.
-pub fn handle_dashboard_power_button(app: &AppWindow, state: &mut AppState) {
-    let found = game_window_found();
-    if let DashboardOverlayToggle::Started(_) = handle_dashboard_toggle_overlay(app, state, found) {
-        handle_dashboard_overlay_stopped(
-            app,
-            state,
-            "the live dashboard overlay is not available in this build",
-        );
-    }
-}
-
-/// `Process.GetProcessesByName("Diablo IV")` with a main window: the same
-/// window lookup the capture uses.
-#[cfg(feature = "real-runtime")]
-fn game_window_found() -> bool {
-    let query = crate::actions::debug::screenshot::default_window_query();
-    d4lc_capture::discover_x11_windows(&query)
-        .map(|selection| selection.selected.is_some())
-        .unwrap_or(false)
-}
-
-#[cfg(not(feature = "real-runtime"))]
-fn game_window_found() -> bool {
-    false
-}
-
 /// The thumbnails stopped without the button (game window gone, overlay
 /// failure): unlock the editor.
 pub fn handle_dashboard_overlay_stopped(app: &AppWindow, state: &mut AppState, reason: &str) {
@@ -512,6 +491,185 @@ fn capture_game_window_png() -> Result<Vec<u8>, String> {
 #[cfg(not(feature = "real-runtime"))]
 fn capture_game_window_png() -> Result<Vec<u8>, String> {
     Err("window capture needs a build with the real-runtime feature".to_string())
+}
+
+// ── Live overlay ────────────────────────────────────────────────────────
+
+/// Refresh interval of the X11 thumbnails (about 30 frames per second;
+/// upstream's DWM thumbnails follow the compositor).
+pub const DASHBOARD_THUMBNAIL_REFRESH: std::time::Duration = std::time::Duration::from_millis(33);
+
+/// The running thumbnails (an opaque handle: dropping the last reference
+/// closes every thumbnail window).
+#[derive(Clone, Default)]
+pub struct DashboardSession(Option<std::sync::Arc<dyn Send + Sync>>);
+
+impl DashboardSession {
+    pub fn is_some(&self) -> bool {
+        self.0.is_some()
+    }
+
+    pub fn is_none(&self) -> bool {
+        self.0.is_none()
+    }
+}
+
+impl std::fmt::Debug for DashboardSession {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(if self.is_some() {
+            "DashboardSession(running)"
+        } else {
+            "DashboardSession(none)"
+        })
+    }
+}
+
+impl PartialEq for DashboardSession {
+    fn eq(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (None, None) => true,
+            (Some(left), Some(right)) => std::sync::Arc::ptr_eq(left, right),
+            _ => false,
+        }
+    }
+}
+
+/// A thumbnail of the editor as the overlay shows it. Opacity is clamped
+/// to the DWM byte (upstream `(byte)Opacity`; the field allows 0-255).
+fn running_thumbnail(
+    thumbnail: &d4lc_config::ThumbnailPersistent,
+) -> d4lc_overlay_x11::DashboardThumbnail {
+    let rect = |x: i32, y: i32, width: i32, height: i32| d4lc_core::Rect {
+        x,
+        y,
+        width: u32::try_from(width).unwrap_or(0),
+        height: u32::try_from(height).unwrap_or(0),
+    };
+    d4lc_overlay_x11::DashboardThumbnail::new(
+        &thumbnail.name,
+        rect(
+            thumbnail.source_position_x,
+            thumbnail.source_position_y,
+            thumbnail.source_width,
+            thumbnail.source_height,
+        ),
+        rect(
+            thumbnail.destination_position_x,
+            thumbnail.destination_position_y,
+            thumbnail.destination_width,
+            thumbnail.destination_height,
+        ),
+        u8::try_from(thumbnail.opacity.clamp(0, 255)).unwrap_or(u8::MAX),
+    )
+}
+
+/// `ToggleDashboardOverlayExecute` with the window lookup and the
+/// thumbnail start injected. `find` returns the game window's X11 id or why
+/// there is none; `start` opens the thumbnails on it.
+pub fn handle_dashboard_power_button_with(
+    app: &AppWindow,
+    state: &mut AppState,
+    find: impl FnOnce() -> Result<u32, String>,
+    start: impl FnOnce(
+        u32,
+        Vec<d4lc_overlay_x11::DashboardThumbnail>,
+    ) -> Result<Box<dyn Send + Sync>, String>,
+) {
+    let window = find();
+    match handle_dashboard_toggle_overlay(app, state, window.is_ok()) {
+        DashboardOverlayToggle::NoGameWindow => {
+            state.dashboard_session = DashboardSession::default();
+            let reason = window.err().unwrap_or_default();
+            app.set_dashboard_status(format!("No Diablo IV window found: {reason}").into());
+        }
+        DashboardOverlayToggle::Stopped => {
+            state.dashboard_session = DashboardSession::default();
+            app.set_dashboard_status(SharedString::default());
+        }
+        DashboardOverlayToggle::Started(thumbnails) => {
+            let thumbnails = thumbnails.iter().map(running_thumbnail).collect();
+            let started = window.and_then(|window| start(window, thumbnails));
+            match started {
+                Ok(session) => {
+                    state.dashboard_session = DashboardSession(Some(std::sync::Arc::from(session)));
+                    app.set_dashboard_status(SharedString::default());
+                }
+                Err(error) => {
+                    state.dashboard_session = DashboardSession::default();
+                    handle_dashboard_overlay_stopped(
+                        app,
+                        state,
+                        &format!("the dashboard overlay could not start: {error}"),
+                    );
+                    return;
+                }
+            }
+        }
+    }
+    project_dashboard(app, state);
+}
+
+/// The thumbnails stopped on their own (game window closed, X11 failure):
+/// close what is left and unlock the editor.
+pub fn handle_dashboard_thumbnails_stopped(app: &AppWindow, state: &mut AppState, reason: &str) {
+    if state.dashboard_session.is_none() {
+        // Already closed (turned off meanwhile): nothing is left to report.
+        return;
+    }
+    state.dashboard_session = DashboardSession::default();
+    handle_dashboard_overlay_stopped(
+        app,
+        state,
+        &format!("the dashboard overlay stopped: {reason}"),
+    );
+}
+
+/// The power button in the running app: the Diablo IV X11 window, then the
+/// X11 thumbnails. `on_stop` receives the reason when they stop on their
+/// own.
+#[cfg(feature = "real-runtime")]
+pub fn handle_dashboard_power_button(
+    app: &AppWindow,
+    state: &mut AppState,
+    on_stop: d4lc_overlay_x11::ThumbnailStopCallback,
+) {
+    handle_dashboard_power_button_with(app, state, find_game_window, |window, thumbnails| {
+        d4lc_overlay_x11::start_dashboard_thumbnails(
+            window,
+            thumbnails,
+            DASHBOARD_THUMBNAIL_REFRESH,
+            on_stop,
+        )
+        .map(|running| Box::new(running) as Box<dyn Send + Sync>)
+    });
+}
+
+/// Builds without the live runtime have no X11 thumbnails.
+#[cfg(not(feature = "real-runtime"))]
+pub fn handle_dashboard_power_button(
+    app: &AppWindow,
+    state: &mut AppState,
+    _on_stop: Box<dyn FnOnce(String) + Send>,
+) {
+    handle_dashboard_power_button_with(
+        app,
+        state,
+        || Err("this build has no live runtime (real-runtime feature)".to_string()),
+        |_, _| Err("this build has no live runtime".to_string()),
+    );
+}
+
+/// `Process.GetProcessesByName("Diablo IV")` with a main window: the X11
+/// window the capture uses (`d4lc_capture::discover_x11_windows`).
+#[cfg(feature = "real-runtime")]
+fn find_game_window() -> Result<u32, String> {
+    let query = crate::actions::debug::screenshot::default_window_query();
+    let selection = d4lc_capture::discover_x11_windows(&query)?;
+    let selected = selection
+        .selected
+        .ok_or_else(|| "no X11 window titled Diablo IV".to_string())?;
+    u32::try_from(selected.info.id)
+        .map_err(|_| format!("window id {:#x} is not an X11 id", selected.info.id))
 }
 
 #[cfg(test)]

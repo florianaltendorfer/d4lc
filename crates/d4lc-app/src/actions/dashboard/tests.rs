@@ -310,3 +310,123 @@ fn write_png(path: &std::path::Path, rgba: &[u8], width: u32, height: u32) {
     chunk(&mut png, b"IEND", &[]);
     fs::write(path, png).unwrap_or_else(|error| panic!("{error}"));
 }
+
+// ── Live overlay (upstream ToggleDashboardOverlayExecute + ThumbnailWindow) ──
+
+/// A stand-in for the running X11 thumbnails: records that it was stopped
+/// (dropped).
+struct FakeSession(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+impl Drop for FakeSession {
+    fn drop(&mut self) {
+        self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn the_power_button_starts_the_enabled_thumbnails_on_the_game_window() {
+    let file = r#"[{"Name":"Buffs","SourcePositionX":5,"SourcePositionY":6,"SourceWidth":100,"SourceHeight":50,"DestinationPositionX":1700,"DestinationPositionY":40,"DestinationWidth":80,"DestinationHeight":40,"Opacity":128},{"Name":"Minimap","IsEnabled":false}]"#;
+    let (app, mut state, _root) = opened("power-on", file);
+    let stopped = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let mut started_with = None;
+    handle_dashboard_power_button_with(
+        &app,
+        &mut state,
+        || Ok(0x0040_0007),
+        |window, thumbnails| {
+            started_with = Some((window, thumbnails));
+            Ok(Box::new(FakeSession(std::sync::Arc::clone(&stopped))))
+        },
+    );
+    let (window, thumbnails) = started_with.unwrap_or_else(|| panic!("thumbnails started"));
+    assert_eq!(window, 0x0040_0007);
+    assert_eq!(
+        thumbnails,
+        vec![d4lc_overlay_x11::DashboardThumbnail::new(
+            "Buffs",
+            d4lc_core::Rect {
+                x: 5,
+                y: 6,
+                width: 100,
+                height: 50
+            },
+            d4lc_core::Rect {
+                x: 1700,
+                y: 40,
+                width: 80,
+                height: 40
+            },
+            128,
+        )],
+        "only enabled thumbnails, with their stored rectangles and opacity"
+    );
+    assert!(app.get_dashboard_overlay_enabled());
+    assert!(state.dashboard_session.is_some());
+    assert!(!app.get_dashboard_fields_enabled(), "the editor is locked");
+
+    // Off: every thumbnail closes (ThumbnailCloseRequestMessage).
+    handle_dashboard_power_button_with(
+        &app,
+        &mut state,
+        || Ok(0x0040_0007),
+        |_, _| panic!("turning off must not start thumbnails"),
+    );
+    assert!(stopped.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(state.dashboard_session.is_none());
+    assert!(!app.get_dashboard_overlay_enabled());
+    assert!(app.get_dashboard_fields_enabled());
+}
+
+#[test]
+fn without_a_game_window_the_overlay_stays_off_and_says_why() {
+    let (app, mut state, _root) = opened("power-no-window", TWO);
+    handle_dashboard_power_button_with(
+        &app,
+        &mut state,
+        || Err("no X11 display".to_string()),
+        |_, _| panic!("no thumbnails without a game window"),
+    );
+    assert!(!app.get_dashboard_overlay_enabled());
+    assert!(state.dashboard_session.is_none());
+    assert!(app.get_dashboard_status().contains("no X11 display"));
+}
+
+#[test]
+fn a_failed_start_unlocks_the_editor_and_reports_it() {
+    let (app, mut state, _root) = opened("power-start-fails", TWO);
+    handle_dashboard_power_button_with(
+        &app,
+        &mut state,
+        || Ok(7),
+        |_, _| Err("create thumbnail window: BadAlloc".to_string()),
+    );
+    assert!(!app.get_dashboard_overlay_enabled());
+    assert!(app.get_dashboard_fields_enabled());
+    assert!(state.dashboard_session.is_none());
+    assert!(app.get_dashboard_status().contains("BadAlloc"));
+    assert!(state
+        .logging
+        .messages
+        .iter()
+        .any(|entry| entry.message.contains("BadAlloc")));
+}
+
+#[test]
+fn thumbnails_that_stop_on_their_own_unlock_the_editor() {
+    let (app, mut state, _root) = opened("power-lost-window", TWO);
+    let stopped = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    handle_dashboard_power_button_with(
+        &app,
+        &mut state,
+        || Ok(7),
+        |_, _| Ok(Box::new(FakeSession(std::sync::Arc::clone(&stopped)))),
+    );
+    assert!(app.get_dashboard_overlay_enabled());
+    handle_dashboard_thumbnails_stopped(&app, &mut state, "the game window closed");
+    assert!(stopped.load(std::sync::atomic::Ordering::SeqCst));
+    assert!(state.dashboard_session.is_none());
+    assert!(!app.get_dashboard_overlay_enabled());
+    assert!(app
+        .get_dashboard_status()
+        .contains("the game window closed"));
+}
