@@ -1428,8 +1428,8 @@ fn parse_mobalytics_build_json(
 
     // The slug flow: the preloaded state's `apollo.graphqlV2` queries. The
     // state carries unrelated queries of other shapes (banners, comments
-    // with an object `data`), so every query is inspected on its own and
-    // only the by-slug documents are read.
+    // with an object `data`), so every query is read on its own
+    // (upstream `ObjectToMobalyticsBuildWrapperQueryData`).
     let Ok(wrapper) = serde_json::from_str::<Value>(text) else {
         return Ok(None);
     };
@@ -1439,38 +1439,74 @@ fn parse_mobalytics_build_json(
     else {
         return Ok(None);
     };
-    for entry in queries
+    let first_entries: Vec<MobalyticsSlugQueryDocuments> = queries
         .iter()
-        .filter_map(|query| query.pointer("/state/data").and_then(Value::as_array))
-        .flatten()
-    {
-        let Some(documents) = entry.pointer("/game/documents") else {
-            continue;
-        };
-        for key in [
-            "userGeneratedDocumentBySlug",
-            "userGeneratedDocumentBySlugifiedName",
-        ] {
-            let Some(document) = documents.get(key) else {
-                continue;
-            };
-            let document: MobalyticsBuildDocumentWrapperJson =
-                serde_json::from_value(document.clone()).map_err(|error| {
-                    format!(
-                        "{MOBALYTICS_PARSE_BUILD_BY_SLUG_METHOD}: the Mobalytics {key} document \
-                         could not be read: {error}"
-                    )
-                })?;
-            if !document.data.id.trim().is_empty() {
-                return Ok(Some((
-                    build_mobalytics_build(&document.data),
-                    MOBALYTICS_PARSE_BUILD_BY_SLUG_METHOD,
-                )));
-            }
+        .filter_map(mobalytics_slug_query_first_entry)
+        .collect();
+    // Upstream `ParseJsonBuild` (a52216f5): the first query whose `data[0]`
+    // has a non-blank by-slug id, across ALL queries, before the first one
+    // with a non-blank slugified-name id.
+    for by_slug in [true, false] {
+        if let Some(document) = first_entries
+            .iter()
+            .filter_map(|entry| {
+                if by_slug {
+                    entry.by_slug.as_ref()
+                } else {
+                    entry.by_slugified_name.as_ref()
+                }
+            })
+            .find(|document| !document.data.id.trim().is_empty())
+        {
+            return Ok(Some((
+                build_mobalytics_build(&document.data),
+                MOBALYTICS_PARSE_BUILD_BY_SLUG_METHOD,
+            )));
         }
     }
 
     Ok(None)
+}
+
+/// The two build documents of a slug-flow query's first `data` entry.
+struct MobalyticsSlugQueryDocuments {
+    by_slug: Option<MobalyticsBuildDocumentWrapperJson>,
+    by_slugified_name: Option<MobalyticsBuildDocumentWrapperJson>,
+}
+
+/// Read one slug-flow query like upstream
+/// `ObjectToMobalyticsBuildWrapperQueryData` + `Data[0]`: a query whose
+/// `state.data` is not an array, or whose list holds a build document that
+/// does not read (in ANY entry, upstream deserializes the whole list), is
+/// skipped. Only the first entry's documents are used.
+///
+/// Where upstream would throw instead (an empty list, a `null` entry or
+/// `null` documents/game at `Data[0]`) the port skips the query as well.
+fn mobalytics_slug_query_first_entry(query: &Value) -> Option<MobalyticsSlugQueryDocuments> {
+    let entries = query.pointer("/state/data")?.as_array()?;
+    let mut first = None;
+    for (index, entry) in entries.iter().enumerate() {
+        let read = |key: &str| -> Result<Option<MobalyticsBuildDocumentWrapperJson>, ()> {
+            match entry
+                .pointer("/game/documents")
+                .and_then(|documents| documents.get(key))
+            {
+                None | Some(Value::Null) => Ok(None),
+                Some(document) => serde_json::from_value(document.clone())
+                    .map(Some)
+                    .map_err(|_| ()),
+            }
+        };
+        let by_slug = read("userGeneratedDocumentBySlug").ok()?;
+        let by_slugified_name = read("userGeneratedDocumentBySlugifiedName").ok()?;
+        if index == 0 {
+            first = Some(MobalyticsSlugQueryDocuments {
+                by_slug,
+                by_slugified_name,
+            });
+        }
+    }
+    first
 }
 
 /// Id of the builder state Mobalytics keeps next to the named variants.

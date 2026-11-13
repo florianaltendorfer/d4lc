@@ -665,6 +665,117 @@ fn live_profile_builds_state_lists_every_published_build() {
         .starts_with("https://mobalytics.gg/diablo-4/profile/mrronit/builds/")));
 }
 
+// -----------------------------------------------------------------------
+// Slug-flow query selection (upstream ParseJsonBuild @ a52216f5,
+// fd6f474c/e3706558, ObjectToMobalyticsBuildWrapperQueryData). Synthetic
+// preloaded states built from that source, not provider captures.
+// -----------------------------------------------------------------------
+
+const BY_SLUG: &str = "userGeneratedDocumentBySlug";
+const BY_SLUGIFIED_NAME: &str = "userGeneratedDocumentBySlugifiedName";
+const SLUG_URL: &str = "https://mobalytics.gg/diablo-4/builds/synthetic";
+
+fn synthetic_slug_state(queries: serde_json::Value) -> String {
+    serde_json::json!({ "apollo": { "graphqlV2": { "queries": queries } } }).to_string()
+}
+
+fn synthetic_document(id: &str) -> serde_json::Value {
+    serde_json::json!({ "data": { "id": id, "data": { "name": format!("Build {id}") } } })
+}
+
+fn synthetic_entry(key: &str, document: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({ "game": { "documents": { key: document } } })
+}
+
+fn synthetic_query(entries: Vec<serde_json::Value>) -> serde_json::Value {
+    serde_json::json!({ "state": { "data": entries } })
+}
+
+fn slug_build_id(queries: serde_json::Value) -> Result<Option<String>, String> {
+    Ok(
+        parse_mobalytics_graphql_build(&synthetic_slug_state(queries), SLUG_URL, false)?
+            .map(|build| build.id),
+    )
+}
+
+#[test]
+fn slug_flow_prefers_a_by_slug_document_in_any_query_over_a_slugified_name() {
+    // Upstream looks for a by-slug id across ALL queries first and only then
+    // falls back to the slugified-name document.
+    let queries = serde_json::json!([
+        synthetic_query(vec![synthetic_entry(
+            BY_SLUGIFIED_NAME,
+            synthetic_document("A")
+        )]),
+        synthetic_query(vec![synthetic_entry(BY_SLUG, synthetic_document("B"))]),
+    ]);
+    assert_eq!(slug_build_id(queries), Ok(Some("B".to_string())));
+}
+
+#[test]
+fn slug_flow_skips_a_query_whose_document_does_not_read() {
+    // ObjectToMobalyticsBuildWrapperQueryData catches the deserialization
+    // error and returns null: that query is skipped, the next one is used.
+    let unreadable = serde_json::json!({ "data": { "id": 7, "data": { "name": "Broken" } } });
+    let queries = serde_json::json!([
+        synthetic_query(vec![synthetic_entry(BY_SLUG, unreadable.clone())]),
+        synthetic_query(vec![synthetic_entry(BY_SLUG, synthetic_document("B"))]),
+    ]);
+    assert_eq!(slug_build_id(queries), Ok(Some("B".to_string())));
+
+    // A query is read as a whole: an unreadable document later in the list
+    // or under the other key discards the readable one next to it.
+    let queries = serde_json::json!([
+        synthetic_query(vec![
+            synthetic_entry(BY_SLUG, synthetic_document("A")),
+            synthetic_entry(BY_SLUG, unreadable.clone()),
+        ]),
+        synthetic_query(vec![serde_json::json!({ "game": { "documents": {
+            BY_SLUG: synthetic_document("B"),
+            BY_SLUGIFIED_NAME: unreadable,
+        } } })]),
+    ]);
+    assert_eq!(slug_build_id(queries), Ok(None));
+}
+
+#[test]
+fn slug_flow_reads_only_the_first_entry_of_a_query() {
+    // Upstream inspects `Data[0]` only.
+    let queries = serde_json::json!([synthetic_query(vec![
+        serde_json::json!({ "game": { "documents": {} } }),
+        synthetic_entry(BY_SLUG, synthetic_document("X")),
+    ])]);
+    assert_eq!(slug_build_id(queries), Ok(None));
+}
+
+#[test]
+fn slug_flow_tolerates_mixed_query_shapes() {
+    // Object `data` (comments), non-array data, a missing state and blank
+    // ids are passed over; the by-slug document after them is used.
+    let queries = serde_json::json!([
+        { "state": { "data": { "comments": [] } } },
+        { "state": { "data": "unexpected" } },
+        { "queryKey": ["no-state"] },
+        synthetic_query(vec![synthetic_entry(BY_SLUG, synthetic_document("  "))]),
+        synthetic_query(vec![synthetic_entry(BY_SLUGIFIED_NAME, synthetic_document("S"))]),
+        synthetic_query(vec![synthetic_entry(BY_SLUG, synthetic_document("B"))]),
+    ]);
+    assert_eq!(slug_build_id(queries), Ok(Some("B".to_string())));
+
+    // Only slugified-name documents: the first non-blank one wins.
+    let queries = serde_json::json!([
+        synthetic_query(vec![synthetic_entry(
+            BY_SLUGIFIED_NAME,
+            synthetic_document("")
+        )]),
+        synthetic_query(vec![synthetic_entry(
+            BY_SLUGIFIED_NAME,
+            synthetic_document("S")
+        )]),
+    ]);
+    assert_eq!(slug_build_id(queries), Ok(Some("S".to_string())));
+}
+
 #[test]
 fn an_unreadable_by_id_document_is_an_error_not_a_missing_document() {
     let body = r#"{"data":{"game":{"documents":{"userGeneratedDocumentById":{"error":null,"data":{"id":7}}}}}}"#;
