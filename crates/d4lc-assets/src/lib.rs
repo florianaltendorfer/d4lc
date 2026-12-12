@@ -785,7 +785,7 @@ mod tests {
                 .get("Affixes")
                 .and_then(|values| values.get("enUS"))
                 .copied(),
-            Some(894)
+            Some(905)
         );
         assert_eq!(
             counts
@@ -827,14 +827,14 @@ mod tests {
                 .get("Sigils")
                 .and_then(|values| values.get("enUS"))
                 .copied(),
-            Some(340)
+            Some(350)
         );
         assert_eq!(
             counts
                 .get("Uniques")
                 .and_then(|values| values.get("enUS"))
                 .copied(),
-            Some(308)
+            Some(310)
         );
     }
 

@@ -1,0 +1,429 @@
+import { ScrollView } from "std-widgets.slint";
+import { Metro } from "../theme.slint";
+import { ToggleSwitch } from "../components/toggle_switch.slint";
+import { IconButton } from "../components/icon_button.slint";
+import { PowerIcon, RefreshIcon, PlusIcon, CloseIcon } from "../components/icons.slint";
+import { DarkLineEdit } from "../dialogs/dark_line_edit.slint";
+import { NumberText } from "../components/number_text.slint";
+
+// Dashboard screen — Slint rendering of DashboardView.xaml.
+// Upstream (v5.5.0.0, unchanged at a52216f5): DashboardView.xaml(.cs),
+// DashboardViewModel.cs, ThumbnailPersistentVM.cs.
+//
+// Left: the name box with the add button and the thumbnail list (left click
+// selects, right click toggles IsEnabled, x asks to delete). Right: the
+// overlay power button, the Source row (X/Y/W/H), the update-screenshot
+// button with the Destination row (X/Y/W/H/A), "Show All", and the
+// screenshot with the rectangle outlines. Every value and gate comes from
+// `d4lc_gui::dashboard::DashboardViewModel` through the Rust projection
+// (`actions::dashboard`); this file only renders and forwards input.
+
+export struct DashboardThumbnailRow {
+    name: string,
+    enabled: bool,
+    selected: bool,
+}
+
+// One outline in screenshot pixels; `kind` 0 = other (blue), 1 =
+// destination (green), 2 = source (red).
+export struct DashboardOutline {
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    kind: int,
+}
+
+// NumericUpDown: typed digits commit on Enter or focus loss, the buttons
+// step by 1 (Interval="1"). Rust clamps to the upstream Minimum/Maximum.
+component DashboardNumberField {
+    // Visual caption (upstream Label "X:" etc.) and the accessible name,
+    // which names the row so the Source and Destination fields differ.
+    in property <string> label;
+    in property <string> accessible-name;
+    in property <float> value;
+    in property <bool> enabled: true;
+    callback committed(float);
+
+    preferred-height: 28px;
+    opacity: root.enabled ? 1.0 : 0.4;
+
+    HorizontalLayout {
+        spacing: 2px;
+
+        Text {
+            text: root.label;
+            color: Metro.text-strong;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+
+        Rectangle {
+            background: #1F1F1F;
+            border-width: 1px;
+            border-color: input.has-focus ? #868686 : #3F3F46;
+            border-radius: 3px;
+            min-width: 56px;
+            preferred-width: 56px;
+            clip: true;
+            accessible-role: spinbox;
+            accessible-label: root.accessible-name;
+            accessible-value: NumberText.format(root.value);
+            accessible-action-increment => {
+                if root.enabled { root.committed(root.value + 1); }
+            }
+            accessible-action-decrement => {
+                if root.enabled { root.committed(root.value - 1); }
+            }
+
+            input := TextInput {
+                x: 4px;
+                width: parent.width - 8px;
+                text: NumberText.format(root.value);
+                enabled: root.enabled;
+                input-type: number;
+                color: #FFFFFF;
+                font-size: 13px;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                single-line: true;
+                accepted => { root.commit-text(); }
+                changed has-focus => {
+                    if !self.has-focus { root.commit-text(); }
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 0px;
+            Rectangle {
+                background: #1F1F1F;
+                border-width: 1px;
+                border-color: #3F3F46;
+                preferred-width: 16px;
+                accessible-role: button;
+                accessible-label: @tr("{} increment", root.accessible-name);
+                Text { text: "+"; color: #FFFFFF; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; }
+                TouchArea {
+                    enabled: root.enabled;
+                    clicked => { root.committed(root.value + 1); }
+                }
+            }
+            Rectangle {
+                background: #1F1F1F;
+                border-width: 1px;
+                border-color: #3F3F46;
+                preferred-width: 16px;
+                accessible-role: button;
+                accessible-label: @tr("{} decrement", root.accessible-name);
+                Text { text: "-"; color: #FFFFFF; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; }
+                TouchArea {
+                    enabled: root.enabled;
+                    clicked => { root.committed(root.value - 1); }
+                }
+            }
+        }
+    }
+
+    function commit-text() {
+        if input.text.is-float() && input.text.to-float() != root.value {
+            root.committed(input.text.to-float());
+        } else {
+            input.text = NumberText.format(root.value);
+        }
+    }
+}
+
+export component DashboardScreen {
+    // ── State (projected by actions::dashboard) ─────────────────────────
+    in property <[DashboardThumbnailRow]> thumbnails: [];
+    in-out property <string> thumbnail-name: "";
+    in property <bool> can-add: false;
+    in property <bool> overlay-enabled: false;
+    in property <bool> fields-enabled: false;
+    // Two-way: the switches write them, the Rust projection sets both
+    // after every toggle (they are exclusive).
+    in-out property <bool> source-active: true;
+    in-out property <bool> destination-active: false;
+    in-out property <bool> show-all: false;
+    in property <float> source-x;
+    in property <float> source-y;
+    in property <float> source-width;
+    in property <float> source-height;
+    in property <float> destination-x;
+    in property <float> destination-y;
+    in property <float> destination-width;
+    in property <float> destination-height;
+    in property <float> opacity-value;
+    in property <image> screenshot;
+    in property <bool> has-screenshot: false;
+    in property <float> image-width: 0;
+    in property <float> image-height: 0;
+    in property <[DashboardOutline]> outlines: [];
+    in property <string> status: "";
+
+    // ── Commands (DashboardViewModel commands + view code-behind) ───────
+    callback name-edited(string);
+    callback add();
+    callback select(string);
+    callback toggle-enabled(string);
+    callback delete(string);
+    callback source-toggled(bool);
+    callback destination-toggled(bool);
+    callback show-all-toggled(bool);
+    // Field index in d4lc_gui ThumbnailField order: source X, Y, W, H,
+    // destination X, Y, W, H, opacity.
+    callback field-edited(int, float);
+    callback pointer-pressed(length, length, length, length);
+    callback pointer-double-clicked(length, length, length, length);
+    callback pointer-moved(length, length, length, length);
+    callback pointer-released();
+    callback update-screenshot();
+    callback toggle-overlay();
+
+    VerticalLayout {
+        spacing: 0px;
+
+        HorizontalLayout {
+            padding-left: 24px;
+            padding-top: 10px;
+            padding-bottom: 4px;
+            Text {
+                text: @tr("Dashboard");
+                color: Metro.text-strong;
+                font-size: 40px;
+                font-weight: 300;
+                vertical-alignment: center;
+            }
+        }
+
+        HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 16px;
+            padding-bottom: 8px;
+            spacing: 12px;
+
+            // ── Left column: name + add, thumbnail list ──────────────────
+            VerticalLayout {
+                spacing: 4px;
+                min-width: 200px;
+                max-width: 200px;
+
+                HorizontalLayout {
+                    spacing: 2px;
+                    Rectangle {
+                        opacity: root.overlay-enabled ? 0.4 : 1.0;
+                        horizontal-stretch: 1;
+                        HorizontalLayout {
+                        DarkLineEdit {
+                            placeholder-text: @tr("Enter name");
+                            watermark-hides-on-focus: true;
+                            text <=> root.thumbnail-name;
+                            edited => { root.name-edited(self.text); }
+                            accepted => { if root.can-add { root.add(); } }
+                        }
+                        }
+                        // The name box is disabled while the overlay is on.
+                        if root.overlay-enabled: TouchArea { }
+                    }
+                    Rectangle {
+                        opacity: root.can-add ? 1.0 : 0.4;
+                        HorizontalLayout {
+                        IconButton {
+                            label: @tr("Add new thumbnail.");
+                            clicked => { if root.can-add { root.add(); } }
+                            PlusIcon { width: 14px; height: 14px; }
+                        }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    border-width: 1px;
+                    border-color: #333333;
+                    opacity: root.overlay-enabled ? 0.4 : 1.0;
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                    ScrollView {
+                        VerticalLayout {
+                            alignment: start;
+                            padding: 1px;
+                            for row in root.thumbnails: Rectangle {
+                                height: 26px;
+                                border-radius: 3px;
+                                background: #333333;
+                                HorizontalLayout {
+                                    padding-left: 2px;
+                                    spacing: 2px;
+                                    Rectangle {
+                                        background: row.enabled ? #333333 : #666666;
+                                        accessible-role: list-item;
+                                        accessible-label: row.name;
+                                        accessible-item-selected: row.selected;
+                                        accessible-checked: row.enabled;
+                                        Text {
+                                            x: 2px;
+                                            width: parent.width - 4px;
+                                            text: row.name;
+                                            color: row.selected ? #FFA500 : #FFFFFF;
+                                            font-size: 15px;
+                                            overflow: elide;
+                                            vertical-alignment: center;
+                                        }
+                                        TouchArea {
+                                            enabled: !root.overlay-enabled;
+                                            pointer-event(event) => {
+                                                if event.kind == PointerEventKind.down {
+                                                    if event.button == PointerEventButton.left {
+                                                        root.select(row.name);
+                                                    } else if event.button == PointerEventButton.right {
+                                                        root.toggle-enabled(row.name);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 20px;
+                                        accessible-role: button;
+                                        accessible-label: row.name + " ×";
+                                        CloseIcon { width: 10px; height: 10px; }
+                                        TouchArea {
+                                            enabled: !root.overlay-enabled;
+                                            clicked => { root.delete(row.name); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    }
+                }
+            }
+
+            // ── Right column: controls and screenshot ────────────────────
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    IconButton {
+                        label: @tr("Disabled the in-game dashboard overlay.");
+                        accent: root.overlay-enabled;
+                        clicked => { root.toggle-overlay(); }
+                        PowerIcon { width: 16px; height: 16px; }
+                    }
+                    ToggleSwitch {
+                        min-width: 150px;
+                        label: @tr("Source");
+                        checked <=> root.source-active;
+                        enabled: !root.overlay-enabled;
+                        toggled(value) => { root.source-toggled(value); }
+                    }
+                    DashboardNumberField { label: "X:"; accessible-name: "Source X"; value: root.source-x; enabled: root.fields-enabled; committed(value) => { root.field-edited(0, value); } }
+                    DashboardNumberField { label: "Y:"; accessible-name: "Source Y"; value: root.source-y; enabled: root.fields-enabled; committed(value) => { root.field-edited(1, value); } }
+                    DashboardNumberField { label: "W:"; accessible-name: "Source W"; value: root.source-width; enabled: root.fields-enabled; committed(value) => { root.field-edited(2, value); } }
+                    DashboardNumberField { label: "H:"; accessible-name: "Source H"; value: root.source-height; enabled: root.fields-enabled; committed(value) => { root.field-edited(3, value); } }
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    IconButton {
+                        label: @tr("Update screenshot.");
+                        clicked => { root.update-screenshot(); }
+                        RefreshIcon { width: 16px; height: 16px; }
+                    }
+                    ToggleSwitch {
+                        min-width: 150px;
+                        label: @tr("Destination");
+                        checked <=> root.destination-active;
+                        enabled: !root.overlay-enabled;
+                        toggled(value) => { root.destination-toggled(value); }
+                    }
+                    DashboardNumberField { label: "X:"; accessible-name: "Destination X"; value: root.destination-x; enabled: root.fields-enabled; committed(value) => { root.field-edited(4, value); } }
+                    DashboardNumberField { label: "Y:"; accessible-name: "Destination Y"; value: root.destination-y; enabled: root.fields-enabled; committed(value) => { root.field-edited(5, value); } }
+                    DashboardNumberField { label: "W:"; accessible-name: "Destination W"; value: root.destination-width; enabled: root.fields-enabled; committed(value) => { root.field-edited(6, value); } }
+                    DashboardNumberField { label: "H:"; accessible-name: "Destination H"; value: root.destination-height; enabled: root.fields-enabled; committed(value) => { root.field-edited(7, value); } }
+                    DashboardNumberField { label: "A:"; accessible-name: "Destination A"; value: root.opacity-value; enabled: root.fields-enabled; committed(value) => { root.field-edited(8, value); } }
+                }
+
+                HorizontalLayout {
+                    padding-left: 34px;
+                    alignment: start;
+                    ToggleSwitch {
+                        min-width: 150px;
+                        label: @tr("Show All");
+                        checked <=> root.show-all;
+                        enabled: !root.overlay-enabled;
+                        toggled(value) => { root.show-all-toggled(value); }
+                    }
+                }
+
+                if root.status != "": Text {
+                    text: root.status;
+                    color: Metro.text-dim;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+
+                // Viewbox Stretch="Uniform": the screenshot scales to fit and
+                // the outlines scale with it.
+                area := Rectangle {
+                    vertical-stretch: 1;
+                    clip: true;
+                    property <float> scale: (root.image-width > 0 && root.image-height > 0)
+                        ? min(self.width / 1px / root.image-width, self.height / 1px / root.image-height) : 0;
+                    property <length> shown-width: root.image-width * scale * 1px;
+                    property <length> shown-height: root.image-height * scale * 1px;
+
+                    if root.has-screenshot: Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: area.shown-width;
+                        height: area.shown-height;
+
+                        Image {
+                            width: parent.width;
+                            height: parent.height;
+                            source: root.screenshot;
+                            image-fit: fill;
+                        }
+
+                        for outline in root.outlines: Rectangle {
+                            x: outline.x * area.scale * 1px;
+                            y: outline.y * area.scale * 1px;
+                            width: outline.width * area.scale * 1px;
+                            height: outline.height * area.scale * 1px;
+                            border-width: max(1px, 4 * area.scale * 1px);
+                            border-color: outline.kind == 2 ? #FF0000 : outline.kind == 1 ? #008000 : #0000FF;
+                        }
+
+                        TouchArea {
+                            enabled: !root.overlay-enabled;
+                            pointer-event(event) => {
+                                if event.button == PointerEventButton.left {
+                                    if event.kind == PointerEventKind.down {
+                                        root.pointer-pressed(self.mouse-x, self.mouse-y, self.width, self.height);
+                                    } else if event.kind == PointerEventKind.up {
+                                        root.pointer-released();
+                                    }
+                                }
+                            }
+                            moved => {
+                                if self.pressed {
+                                    root.pointer-moved(self.mouse-x, self.mouse-y, self.width, self.height);
+                                }
+                            }
+                            double-clicked => {
+                                root.pointer-double-clicked(self.mouse-x, self.mouse-y, self.width, self.height);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

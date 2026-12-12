@@ -739,7 +739,7 @@ fn download_mobalytics_build_reports_paragon_boards_without_nodes() {
     .expect("download");
     assert_eq!(
         outcome.log_lines,
-        ["No nodes found for paragon board barbarian-starting-board."]
+        ["No nodes found for paragon board barbarian-starter-board."]
     );
 
     let session = FakeSession::with_responses(vec![FakeSession::json_response(

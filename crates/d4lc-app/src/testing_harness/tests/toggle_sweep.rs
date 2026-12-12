@@ -29,7 +29,7 @@ struct ToggleRow {
 /// data-driven label would fall outside the scan) cannot be
 /// enumerated. Every listed row is reachable and exercised by the
 /// named scenario.
-const TOGGLE_SWEEP_TABLE: [ToggleRow; 48] = [
+const TOGGLE_SWEEP_TABLE: [ToggleRow; 52] = [
     ToggleRow {
         label: "Debug Mode",
         source: "ui/screens/settings_screen.slint",
@@ -102,6 +102,27 @@ const TOGGLE_SWEEP_TABLE: [ToggleRow; 48] = [
         persistence: "window-topmost side effect, persisted as overlay_top_most (debug/commands.rs handle_topmost_toggled)",
     },
     ToggleRow {
+        label: "Source",
+        source: "ui/screens/dashboard_screen.slint",
+        surface: "Dashboard screen, exclusive with Destination (upstream IsSourceROIActive)",
+        scenario: "dashboard-toggles",
+        persistence: "none: upstream DashboardViewModel state, not persisted",
+    },
+    ToggleRow {
+        label: "Destination",
+        source: "ui/screens/dashboard_screen.slint",
+        surface: "Dashboard screen, exclusive with Source (upstream IsDestinationROIActive)",
+        scenario: "dashboard-toggles",
+        persistence: "none: upstream DashboardViewModel state, not persisted",
+    },
+    ToggleRow {
+        label: "Show All",
+        source: "ui/screens/dashboard_screen.slint",
+        surface: "Dashboard screen (upstream IsShowAllROIsActive)",
+        scenario: "dashboard-toggles",
+        persistence: "none: upstream DashboardViewModel state, not persisted",
+    },
+    ToggleRow {
         label: "Enable trade overlay",
         source: "ui/dialogs/trade_config_dialog.slint",
         surface: "TradeConfig dialog draft, Apply persists",
@@ -135,6 +156,13 @@ const TOGGLE_SWEEP_TABLE: [ToggleRow; 48] = [
         surface: "SetAffix dialog draft, Apply persists",
         scenario: "set-affix",
         persistence: "session preset-entry flag (no config write exists for entries)",
+    },
+    ToggleRow {
+        label: "On Any Item",
+        source: "ui/dialogs/set_affix_dialog.slint",
+        surface: "SetAffix dialog, write-through (upstream ac69bb36)",
+        scenario: "affix-family-config-toggles",
+        persistence: "Config/AffixPresets-v2.json IsAnyType of every entry of the edited affix",
     },
     ToggleRow {
         label: "Enable overlay",
@@ -610,6 +638,7 @@ pub(super) fn toggle_sweep(client: &McpClient, window: McpHandle, root: McpHandl
     runtime_start_stop_scenario(client, window);
     settings_dialog_toggles_scenario(client, window);
     trade_config_toggles_scenario(client, window);
+    dashboard_toggles_scenario(client, window);
     set_affix_toggles_scenario(client, window);
     affix_family_config_toggles_scenario(client, window, root);
     sigil_config_toggles_scenario(client, window);
@@ -1206,6 +1235,48 @@ fn hotkey_manager_row_cycle(
     );
 }
 
+/// Dashboard switches: Source and Destination are exclusive (each click
+/// sets one and clears the other), "Show All" flips; none is persisted
+/// upstream (DashboardViewModel properties only).
+fn dashboard_toggles_scenario(client: &McpClient, window: McpHandle) {
+    eprintln!("[toggle-sweep] dashboard switches");
+    click_on_ui("Dashboard");
+    assert_eq!(read_ui(|app| app.get_active_tab()), 5);
+    let dashboard_file = || {
+        let config_root = crate::actions::settings::resolve_config_root();
+        std::fs::read_to_string(config_root.join(d4lc_config::DASHBOARD_PATH)).unwrap_or_default()
+    };
+    let file_before = dashboard_file();
+    assert!(read_ui(|app| app.get_dashboard_source_active()));
+    click_control_by_label("Destination");
+    assert!(
+        read_ui(|app| app.get_dashboard_destination_active() && !app.get_dashboard_source_active()),
+        "toggle-sweep: Destination must switch Source off"
+    );
+    click_control_by_label("Source");
+    assert!(
+        read_ui(|app| app.get_dashboard_source_active() && !app.get_dashboard_destination_active()),
+        "toggle-sweep: Source must switch Destination off"
+    );
+    click_control_by_label("Destination");
+    click_control_by_label("Destination");
+    assert!(
+        read_ui(|app| app.get_dashboard_source_active() && !app.get_dashboard_destination_active()),
+        "toggle-sweep: switching Destination off must switch Source on"
+    );
+    let show_all = read_ui(|app| app.get_dashboard_show_all());
+    click_control_by_label("Show All");
+    assert_ne!(read_ui(|app| app.get_dashboard_show_all()), show_all);
+    toggle_sweep_screenshot(client, window, "dashboard-toggles.png");
+    click_control_by_label("Show All");
+    assert_eq!(read_ui(|app| app.get_dashboard_show_all()), show_all);
+    assert_eq!(
+        dashboard_file(),
+        file_before,
+        "toggle-sweep: the dashboard switches are not persisted"
+    );
+}
+
 /// (e) TradeConfig switches: both drafts flip by real click, Apply
 /// persists through d4lc-config (overlay into rule_settings,
 /// show-current-item into its own field — the dialog open handler
@@ -1693,6 +1764,57 @@ fn affix_family_config_toggles_scenario(client: &McpClient, window: McpHandle, r
     assert!(
         presets_text.contains("amulet"),
         "toggle-sweep: the slot add must persist the typed entry into the presets file"
+    );
+
+    // "On Any Item" (upstream ac69bb36): enabled because the affix has
+    // entries; a click writes IsAnyType to every AttackSpeed entry of the
+    // selected preset and saves; a slot added meanwhile joins (the mixed
+    // selection is completed); a second click clears all of them.
+    let any_type_flags = || -> Vec<bool> {
+        d4lc_config::load_affix_presets(&config_root)
+            .unwrap_or_else(|error| {
+                harness_panic("toggle-sweep: presets readback", &error.to_string())
+            })
+            .into_iter()
+            .filter(|preset| preset.name == "Alpha")
+            .flat_map(|preset| preset.item_affixes)
+            .filter(|affix| affix.id == "AttackSpeed")
+            .map(|affix| affix.is_any_type)
+            .collect()
+    };
+    assert!(
+        read_ui(|app| app.get_set_affix_on_any_item_enabled()),
+        "toggle-sweep: On Any Item must be enabled for an affix with entries"
+    );
+    assert!(
+        !read_ui(|app| app.get_set_affix_on_any_item()),
+        "toggle-sweep: On Any Item starts off for the typed seed entries"
+    );
+    click_control_by_label("On Any Item");
+    assert!(
+        read_ui(|app| app.get_set_affix_on_any_item()),
+        "toggle-sweep: the click must turn On Any Item on (re-seeded by the host)"
+    );
+    let flags = any_type_flags();
+    assert!(
+        flags.len() >= 2 && flags.iter().all(|flag| *flag),
+        "toggle-sweep: every AttackSpeed entry must persist IsAnyType=true: {flags:?}"
+    );
+    click_control_by_label("Ring");
+    let flags = any_type_flags();
+    assert!(
+        flags.len() >= 3 && flags.iter().all(|flag| *flag),
+        "toggle-sweep: a slot added to an any-item affix must be any-item too: {flags:?}"
+    );
+    click_control_by_label("On Any Item");
+    assert!(
+        !read_ui(|app| app.get_set_affix_on_any_item()),
+        "toggle-sweep: the second click must turn On Any Item off"
+    );
+    let flags = any_type_flags();
+    assert!(
+        !flags.is_empty() && flags.iter().all(|flag| !*flag),
+        "toggle-sweep: every AttackSpeed entry must persist IsAnyType=false: {flags:?}"
     );
     click_on_ui("Cancel");
     assert!(

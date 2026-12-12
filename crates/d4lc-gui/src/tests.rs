@@ -9,6 +9,7 @@ fn default_shell_exposes_required_tabs_without_core_logic() {
         shell.tabs.iter().map(|tab| tab.kind).collect::<Vec<_>>(),
         vec![
             GuiTabKind::CurrentItem,
+            GuiTabKind::Dashboard,
             GuiTabKind::AffixPresets,
             GuiTabKind::TradeImports,
             GuiTabKind::Debug,

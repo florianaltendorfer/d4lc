@@ -440,7 +440,7 @@ mod tests {
         let repo = AssetRepository::new(workspace_root());
         let catalog =
             IdentityCatalog::affixes(&repo, "enUS").unwrap_or_else(|error| panic!("{error}"));
-        assert_eq!(catalog.len(), 894);
+        assert_eq!(catalog.len(), 905);
 
         let by_alias = catalog
             .resolve_alias("AttackSpeed")
@@ -518,8 +518,8 @@ mod tests {
             }
         }
         assert_eq!(
-            keys, 8510,
-            "pinned state carries 4255 aliases and 4255 SNOs"
+            keys, 8732,
+            "pinned state carries 4366 aliases and 4366 SNOs"
         );
 
         for id_name in catalog.rows().iter().map(|row| row.id_name.clone()) {

@@ -252,6 +252,16 @@ pub struct AppState {
     /// bundled copy after a failed fetch. `None` until the fetch answered;
     /// the settings screen then lists from the bundled files.
     pub system_preset_catalog: Option<crate::actions::settings::SystemPresetCatalog>,
+    /// Dashboard editor state (`DashboardViewModel`), hydrated from
+    /// `Config/Dashboard.json` by `actions::dashboard::hydrate_dashboard`.
+    pub dashboard: d4lc_gui::dashboard::DashboardViewModel,
+    /// Pixel size of the shown dashboard screenshot, if any.
+    pub dashboard_image: Option<d4lc_gui::dashboard::DashboardImageSize>,
+    /// Set when `Config/Dashboard.json` could not be read: saves are
+    /// refused so the file is never replaced by a partial list.
+    pub dashboard_load_error: Option<String>,
+    /// The running dashboard thumbnails (live overlay), if any.
+    pub dashboard_session: crate::actions::dashboard::DashboardSession,
 }
 
 /// The capture-engine publication of one runtime start: the Debug row's
@@ -347,6 +357,10 @@ impl AppState {
             capture_engine: None,
             applied_config_revision: None,
             system_preset_catalog: None,
+            dashboard: d4lc_gui::dashboard::DashboardViewModel::new(Vec::new()),
+            dashboard_image: None,
+            dashboard_load_error: None,
+            dashboard_session: crate::actions::dashboard::DashboardSession::default(),
         }
     }
 

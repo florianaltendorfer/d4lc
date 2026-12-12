@@ -62,9 +62,11 @@ impl AppState {
         };
         // The stored ids are migrated onto the canonical catalog identities
         // before the editor adopts them: the pre-fix imports stored a
-        // shortened row key that the evaluation can never match. The migration
-        // is visible (one log entry per finding), lossless (only unambiguous
-        // keys are rewritten) and persisted through the transactional write.
+        // shortened row key that the evaluation can never match, and a
+        // catalog refresh renames composite ids (upstream
+        // `ValidateAffixPresets`). The migration is visible (one log entry per
+        // finding), keeps a backup of the previous file and is persisted
+        // through the transactional write.
         self.migrate_preset_entry_ids(&mut loaded, config_root);
 
         self.affix_preset_editor =
@@ -151,9 +153,14 @@ impl AppState {
     /// the first `;` segment of its `IdName` — while the OCR path, the imports
     /// and the rule evaluation only ever use the complete `IdName`. An id that
     /// already is a canonical identity stays unchanged, an id that resolves
-    /// onto exactly one identity is rewritten to it, and an ambiguous or
-    /// unknown id stays exactly as stored: every finding names the preset, the
-    /// entry kind, the id and the reason, and nothing is guessed. The oracle is
+    /// onto exactly one identity is rewritten to it, and an ambiguous id stays
+    /// exactly as stored. An unknown affix or unique id gets upstream
+    /// `AffixManager.ValidateAffixPresets`' replacement (AffixManager.cs:929ff
+    /// @a52216f5): the first row with the most `IdNameList` entries shared with
+    /// `id.Split(';')`, which carries a renamed composite id over a catalog
+    /// refresh; without any shared entry, and for the other kinds, it stays as
+    /// stored. Every finding names the preset, the entry kind, the id and the
+    /// reason; replacements also carry upstream's message text. The oracle is
     /// the pinned catalog file (`Affixes.{language}.json`, ...) of the language
     /// the preset file was written in; an unreadable catalog leaves every id of
     /// that kind as stored and says so.
@@ -251,7 +258,27 @@ impl AppState {
                             ));
                         }
                         PresetEntryIdResolution::Unknown => {
+                            // Upstream `ValidateAffixPresets` replaces an
+                            // affix or unique id that is no `IdName` by the
+                            // best `IdNameList` overlap (a catalog refresh
+                            // renames composite ids) and reports it.
+                            let replaced = upstream_validated_kind(kind)
+                                .then(|| best_alias_overlap(&catalog, &entry.id))
+                                .flatten();
+                            if let Some(replacement) = replaced {
+                                findings.push(format!(
+                                    "{} (-> '{replacement}', best IdNameList match in the \
+                                     {category} catalog for '{language}')",
+                                    upstream_replaced_message(kind, &preset_name, &entry.id)
+                                ));
+                                entry.id = replacement.to_string();
+                                migrated += 1;
+                                continue;
+                            }
                             unknown += 1;
+                            if upstream_validated_kind(kind) {
+                                findings.push(upstream_not_found_message(kind, &preset_name));
+                            }
                             findings.push(format!(
                                 "preset id not migrated: '{}' is not a key of the pinned {category} \
                                  catalog for '{language}' ({} entry in preset '{preset_name}')",
@@ -678,6 +705,62 @@ fn resolve_preset_entry_id<'a>(
             )
         }
         d4lc_assets::catalog::IdentityResolution::Unknown => PresetEntryIdResolution::Unknown,
+    }
+}
+
+/// The kinds upstream `AffixManager.ValidateAffixPresets` checks
+/// (AffixManager.cs:929ff @a52216f5): affixes and uniques.
+fn upstream_validated_kind(kind: PresetEntryKind) -> bool {
+    matches!(kind, PresetEntryKind::Affix | PresetEntryKind::Unique)
+}
+
+/// Upstream `ValidateAffixPresets` replacement for an id that is no
+/// catalog `IdName`: the first row (catalog order) with the most
+/// `IdNameList` entries contained in `id.Split(';')`; only a strictly
+/// greater count replaces an earlier row, and no shared entry means no
+/// replacement.
+fn best_alias_overlap<'a>(
+    catalog: &'a d4lc_assets::catalog::IdentityCatalog,
+    id: &str,
+) -> Option<&'a str> {
+    let parts: Vec<&str> = id.split(';').collect();
+    let mut best = 0usize;
+    let mut replacement = None;
+    for row in catalog.rows() {
+        let matches = row
+            .aliases
+            .iter()
+            .filter(|alias| parts.contains(&alias.as_str()))
+            .count();
+        if matches > best {
+            best = matches;
+            replacement = Some(row.id_name.as_str());
+        }
+    }
+    replacement
+}
+
+/// Upstream's `ErrorOccurredMessage` text for a replaced id. The unique
+/// message names the stored id after "Replaced by" because upstream
+/// formats it before the assignment.
+fn upstream_replaced_message(kind: PresetEntryKind, preset_name: &str, stored_id: &str) -> String {
+    match kind {
+        PresetEntryKind::Unique => {
+            format!("Build: \"{preset_name}\": Unique not found. Replaced by \"{stored_id}\".")
+        }
+        _ => format!("Build: \"{preset_name}\": Affix not found. Replaced \"{stored_id}\"."),
+    }
+}
+
+/// Upstream's `ErrorOccurredMessage` text for an id without any match.
+fn upstream_not_found_message(kind: PresetEntryKind, preset_name: &str) -> String {
+    match kind {
+        PresetEntryKind::Unique => format!(
+            "Build: \"{preset_name}\": Unique not found. Replace missing unique or import build again."
+        ),
+        _ => format!(
+            "Build: \"{preset_name}\": Affix not found. Replace missing affix or import build again."
+        ),
     }
 }
 

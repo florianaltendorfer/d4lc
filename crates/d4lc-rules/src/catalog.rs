@@ -15,8 +15,9 @@
 //! `d4lc-fuzzy`'s candidate rules exactly:
 //!
 //! - `IdName`, falling back to `IdSno`;
-//! - blank labels are skipped (the v3.2.0 localized Aspects files carry one
-//!   placeholder row with an empty `DescriptionClean`);
+//! - blank labels are skipped (the v5.4.0.0 localized Aspects files carried
+//!   one placeholder row with an empty `DescriptionClean`; the v5.5.0.0
+//!   files carry none, the rule stays for such rows);
 //! - Dungeon sigils label as `"<Name> in <DungeonZoneInfo>"`, mirroring
 //!   upstream's `AffixManager` sigil lookup label;
 //! - Uniques and Sigils are keyed by label: rows sharing a label map to the
@@ -175,6 +176,10 @@ pub struct CatalogEntry {
     /// Raw `Type` token of a sigil (`Dungeon`/`Positive`/`Minor`/`Major`/
     /// `Misc`); `None` for the other kinds.
     pub sigil_type: Option<String>,
+    /// An affix row's `TuningPrisms` (upstream `AffixInfo.TuningPrisms`,
+    /// copied onto a new preset entry by `AffixManager.AddAffix`); empty for
+    /// the other kinds.
+    pub tuning_prisms: Vec<String>,
 }
 
 impl CatalogEntry {
@@ -196,6 +201,7 @@ impl CatalogEntry {
             is_condition: false,
             is_effect: false,
             sigil_type: None,
+            tuning_prisms: Vec::new(),
         }
     }
 }
@@ -375,6 +381,19 @@ fn entry_from_row(kind: CatalogKind, row: &Value, id: String, label: String) -> 
             && string_field(row, "RuneType").is_some_and(|value| value == "effect"),
         sigil_type: (kind == CatalogKind::Sigil)
             .then(|| string_field(row, "Type").unwrap_or_default()),
+        tuning_prisms: if kind == CatalogKind::Affix {
+            row.get("TuningPrisms")
+                .and_then(Value::as_array)
+                .map(|values| {
+                    values
+                        .iter()
+                        .filter_map(|value| value.as_str().map(ToOwned::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        },
     }
 }
 
@@ -396,15 +415,16 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    /// enUS index sizes of the vendored v3.2.0 baseline. Affixes,
-    /// Aspects and Runes have one row per id; Uniques and Sigils fold
-    /// same-label rows onto the first row's id (see the module docs), so
-    /// their catalog counts equal the distinct-label counts, not the raw
-    /// row counts (308/340 raw rows, 306/333 canonical ids).
-    const ENUS_AFFIXES: usize = 894;
+    /// enUS index sizes of the vendored game data (upstream v5.5.0.0,
+    /// game v3.2.3). Affixes, Aspects and Runes have one row per id;
+    /// Uniques and Sigils fold same-label rows onto the first row's id
+    /// (see the module docs), so their catalog counts equal the
+    /// distinct-label counts, not the raw row counts (310/350 raw rows,
+    /// 309/335 canonical ids).
+    const ENUS_AFFIXES: usize = 905;
     const ENUS_ASPECTS: usize = 523;
-    const ENUS_SIGILS: usize = 333;
-    const ENUS_UNIQUES: usize = 306;
+    const ENUS_SIGILS: usize = 335;
+    const ENUS_UNIQUES: usize = 309;
     const ENUS_RUNES: usize = 52;
 
     fn repo() -> AssetRepository {
@@ -424,6 +444,42 @@ mod tests {
         assert_eq!(catalog.entries(CatalogKind::Sigil).len(), ENUS_SIGILS);
         assert_eq!(catalog.entries(CatalogKind::Unique).len(), ENUS_UNIQUES);
         assert_eq!(catalog.entries(CatalogKind::Rune).len(), ENUS_RUNES);
+    }
+
+    #[test]
+    fn affix_entries_carry_the_catalog_tuning_prisms() {
+        // Upstream AffixInfo.TuningPrisms, copied onto a new preset entry
+        // by AffixManager.AddAffix. Real vendored enUS rows.
+        let catalog = catalog("enUS");
+        let attack_speed = catalog
+            .entries(CatalogKind::Affix)
+            .iter()
+            .find(|entry| entry.id.starts_with("AttackSpeed;AttackSpeed_Greater;"))
+            .unwrap_or_else(|| panic!("the enUS AttackSpeed row"));
+        assert_eq!(attack_speed.tuning_prisms, ["TuningStone_1"]);
+        assert!(catalog
+            .entries(CatalogKind::Aspect)
+            .iter()
+            .all(|entry| entry.tuning_prisms.is_empty()));
+    }
+
+    /// The tuning prism hints upstream updated after v5.4.0.0 (e01f6ac8,
+    /// fdc97b37, ca3d9577: Affixes.*.json only). Real vendored enUS rows
+    /// whose `TuningPrisms` were empty at v5.4.0.0.
+    #[test]
+    fn affix_entries_carry_the_refreshed_tuning_prism_hints() {
+        let catalog = catalog("enUS");
+        let prisms = |id: &str| {
+            catalog
+                .entries(CatalogKind::Affix)
+                .iter()
+                .find(|entry| entry.id == id)
+                .unwrap_or_else(|| panic!("the enUS {id} row"))
+                .tuning_prisms
+                .clone()
+        };
+        assert_eq!(prisms("CritChance_Physical_Elite"), ["TuningStone_1"]);
+        assert_eq!(prisms("DamageReductionDistant"), ["TuningStone_2"]);
     }
 
     #[test]
@@ -480,7 +536,7 @@ mod tests {
         let catalog = catalog("enUS");
         let tempered = catalog
             .entry(CatalogKind::Affix, "2HStaff_Unique_AF_001_PickupRadius")
-            .unwrap_or_else(|| panic!("the v3.2.0 enUS data carries this affix"));
+            .unwrap_or_else(|| panic!("the vendored enUS data carries this affix"));
         assert_eq!(tempered.label, "+# Pickup Radius");
         assert_eq!(tempered.description, "+# Pickup Radius");
         assert!(!tempered.is_tempered);
@@ -511,7 +567,7 @@ mod tests {
         // `IsCodex` + `Dungeon` pair (AspectInfoVM.cs:82-91).
         let codex = catalog
             .entry(CatalogKind::Aspect, "legendary_druid_108")
-            .unwrap_or_else(|| panic!("the v3.2.0 enUS data carries this aspect"));
+            .unwrap_or_else(|| panic!("the vendored enUS data carries this aspect"));
         assert_eq!(codex.label, "Ballistic");
         assert_eq!(codex.dungeon, "Whispering Pines");
         assert!(codex.is_codex);
@@ -522,7 +578,7 @@ mod tests {
         // A dungeon-less aspect is drop-only and never Codex.
         let drop_only = catalog
             .entry(CatalogKind::Aspect, "Legendary_Generic_110")
-            .unwrap_or_else(|| panic!("the v3.2.0 enUS data carries this aspect"));
+            .unwrap_or_else(|| panic!("the vendored enUS data carries this aspect"));
         assert_eq!(drop_only.label, "Accelerating");
         assert!(drop_only
             .description
@@ -569,7 +625,7 @@ mod tests {
         let catalog = catalog("enUS");
         let sigil = catalog
             .entry(CatalogKind::Sigil, "World_DGN_Kehj_AbandonedMineworks")
-            .unwrap_or_else(|| panic!("the v3.2.0 enUS data carries this sigil"));
+            .unwrap_or_else(|| panic!("the vendored enUS data carries this sigil"));
         assert_eq!(sigil.label, "Abandoned Mineworks in Kehjistan");
         assert_eq!(sigil.sigil_type.as_deref(), Some("Dungeon"));
         assert!(!sigil.is_seasonal);
@@ -583,8 +639,8 @@ mod tests {
                     *acc.entry(token).or_insert(0) += 1;
                     acc
                 });
-        assert_eq!(types.get("Dungeon").copied(), Some(153));
-        assert_eq!(types.get("Positive").copied(), Some(82));
+        assert_eq!(types.get("Dungeon").copied(), Some(154));
+        assert_eq!(types.get("Positive").copied(), Some(83));
         assert_eq!(types.get("Minor").copied(), Some(49));
         assert_eq!(types.get("Major").copied(), Some(47));
         assert_eq!(types.get("Misc").copied(), Some(2));
@@ -595,14 +651,14 @@ mod tests {
         let catalog = catalog("enUS");
         let condition = catalog
             .entry(CatalogKind::Rune, "Item_Rune_Condition_OnMove")
-            .unwrap_or_else(|| panic!("the v3.2.0 enUS data carries this rune"));
+            .unwrap_or_else(|| panic!("the vendored enUS data carries this rune"));
         assert_eq!(condition.label, "Bac");
         assert!(condition.is_condition);
         assert!(!condition.is_effect);
 
         let effect = catalog
             .entry(CatalogKind::Rune, "Item_Rune_Effect_SummonSpiritWolf")
-            .unwrap_or_else(|| panic!("the v3.2.0 enUS data carries this rune"));
+            .unwrap_or_else(|| panic!("the vendored enUS data carries this rune"));
         assert_eq!(effect.label, "Ceh");
         assert!(effect.is_effect);
         assert!(!effect.is_condition);
@@ -618,24 +674,21 @@ mod tests {
 
     #[test]
     fn unique_entries_fold_same_label_rows_onto_the_first_id() {
-        // The enUS data carries one row whose IdName is a ';'-joined pair
-        // and a second row with the same Name; both resolve to the first
-        // row's id (the fuzzy candidate rule), so the catalog holds one
-        // card for the label.
+        // The enUS data carries two rows with the same Name (rows 160 and
+        // 161 of Uniques.enUS.json); both resolve to the first row's id
+        // (the fuzzy candidate rule), so the catalog holds one card for the
+        // label.
         let catalog = catalog("enUS");
-        let label = "El'Druin, Sword of Justice";
+        let label = "Melted Heart of Selig";
         let matches: Vec<&CatalogEntry> = catalog
             .entries(CatalogKind::Unique)
             .iter()
             .filter(|entry| entry.label == label)
             .collect();
         assert_eq!(matches.len(), 1);
-        assert_eq!(matches[0].id, "S14_1HSword_Unique_Generic_002");
+        assert_eq!(matches[0].id, "Amulet_Unique_Generic_100");
         assert!(catalog
-            .entry(
-                CatalogKind::Unique,
-                "1HSword_Unique_Generic_002;1HSword_Unique_Generic_103"
-            )
+            .entry(CatalogKind::Unique, "S14_Amulet_Unique_Generic_100")
             .is_none());
     }
 
@@ -660,7 +713,7 @@ mod tests {
     fn localized_catalog_loads_for_a_non_english_language() {
         let catalog = catalog("deDE");
         assert_eq!(catalog.language(), "deDE");
-        assert_eq!(catalog.entries(CatalogKind::Affix).len(), 831);
+        assert_eq!(catalog.entries(CatalogKind::Affix).len(), 919);
         // German affix labels come from the localized file, not enUS.
         assert!(catalog
             .entries(CatalogKind::Affix)

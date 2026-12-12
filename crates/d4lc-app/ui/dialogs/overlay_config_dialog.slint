@@ -765,7 +765,9 @@ export component OverlayConfigDialog {
                     accessible-role: button;
                     accessible-label: @tr("Marker mode show all");
                     Text {
-                        text: @tr("Show All");
+                        // Upstream literal (OverlayConfigViewModel.cs:281), not
+                        // rsCapShowAll (the Dashboard's "Show all" toggle).
+                        text: @tr("d4lc" => "Show All");
                         color: #EEEEEE;
                         font-size: 11px;
                         horizontal-alignment: center;

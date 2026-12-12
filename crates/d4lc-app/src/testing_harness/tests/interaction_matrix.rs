@@ -95,7 +95,7 @@ fn open_screenshot_cancel(
 /// Every .slint source, embedded verbatim. Shared by the coverage
 /// matrix's disallowed-marker scan and the toggle-sweep toggle-source
 /// re-scan, so both sweeps see the same full UI surface.
-pub(super) const UI_SOURCES: [(&str, &str); 35] = [
+pub(super) const UI_SOURCES: [(&str, &str); 36] = [
     (
         "ui/main_window.slint",
         include_str!("../../../ui/main_window.slint"),
@@ -111,6 +111,10 @@ pub(super) const UI_SOURCES: [(&str, &str); 35] = [
     (
         "ui/screens/logging_screen.slint",
         include_str!("../../../ui/screens/logging_screen.slint"),
+    ),
+    (
+        "ui/screens/dashboard_screen.slint",
+        include_str!("../../../ui/screens/dashboard_screen.slint"),
     ),
     (
         "ui/screens/debug_screen.slint",
@@ -283,8 +287,9 @@ pub(super) fn run_interaction_matrix(client: &McpClient, window: McpHandle) {
     // section.
 
     // ── Nav: every tab reachable by real click ────────────────────
-    const TABS: [(&str, i32, &str); 5] = [
+    const TABS: [(&str, i32, &str); 6] = [
         ("Current Item", 0, "tab-0-current-item.png"),
+        ("Dashboard", 5, "tab-5-dashboard.png"),
         ("Affix Presets", 1, "tab-1-affix-presets.png"),
         ("Trade Imports", 2, "tab-2-trade-imports.png"),
         ("Debug", 3, "tab-3-debug.png"),
@@ -907,7 +912,7 @@ pub(super) fn run_interaction_matrix(client: &McpClient, window: McpHandle) {
          incomplete"
     );
     eprintln!(
-        "[gui-matrix] coverage: 5/5 tabs, {dialogs_covered}/{EXPECTED_DIALOG_KINDS} dialogs \
+        "[gui-matrix] coverage: 6/6 tabs, {dialogs_covered}/{EXPECTED_DIALOG_KINDS} dialogs \
          opened ({dialogs_unreachable} routed as unreachable by real click), \
          {findability_checks} findability probes, {click_throughs} observable click-throughs, \
          {} expected-mismatch rows; evidence under debug-output/{MATRIX_EVIDENCE_DIR}/",

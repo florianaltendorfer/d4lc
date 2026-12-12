@@ -18,6 +18,12 @@
 //! - `AffixConfigViewModel.cs:114-123` — `ResetMinimalAffixValuesExecute`
 //!   asks `"Reset"` / `"Are you sure you want to reset the minimal affix
 //!   values?"` and resets only on `Affirmative`.
+//! - `DashboardViewModel.cs` `RemoveThumbnailExecute` (v5.5.0.0) asks
+//!   `ShowMessageAsync(this, rsCapConfirmDelete, $"{rsMsgConfirmDeleteThumbnail}
+//!   '{name}'?", AffirmativeAndNegative)` — "Confirm deletion" / "Are you
+//!   sure you want to delete thumbnail: '<name>'?" — and removes the
+//!   thumbnail only on `Affirmative`. Unlike the two prompts above, this one
+//!   uses translated resources; the app translates it.
 //!
 //! The Slint prompt renders [`ConfirmAction::title`] and
 //! [`ConfirmAction::message`]; the shared dialog router executes the action
@@ -31,7 +37,12 @@ pub enum ConfirmAction {
     DeletePreset { name: String },
     /// Clear every stored minimal affix value (affix config dialog).
     ResetMinimalAffixValues,
+    /// Delete the named dashboard thumbnail (dashboard list's x button).
+    DeleteThumbnail { name: String },
 }
+
+/// Upstream `rsMsgConfirmDeleteThumbnail` (English resource value).
+pub const DELETE_THUMBNAIL_MESSAGE: &str = "Are you sure you want to delete thumbnail:";
 
 /// The dialog a resolved prompt returns to.
 ///
@@ -52,6 +63,7 @@ impl ConfirmAction {
         match self {
             Self::DeletePreset { .. } => "Delete",
             Self::ResetMinimalAffixValues => "Reset",
+            Self::DeleteThumbnail { .. } => "Confirm deletion",
         }
     }
 
@@ -65,6 +77,9 @@ impl ConfirmAction {
             Self::ResetMinimalAffixValues => {
                 "Are you sure you want to reset the minimal affix values?".to_string()
             }
+            Self::DeleteThumbnail { name } => {
+                format!("{DELETE_THUMBNAIL_MESSAGE} '{name}'?")
+            }
         }
     }
 
@@ -75,7 +90,7 @@ impl ConfirmAction {
     /// own to return to.
     pub const fn parent(&self) -> Option<ConfirmParent> {
         match self {
-            Self::DeletePreset { .. } => None,
+            Self::DeletePreset { .. } | Self::DeleteThumbnail { .. } => None,
             Self::ResetMinimalAffixValues => Some(ConfirmParent::AffixConfig),
         }
     }
@@ -94,6 +109,19 @@ mod tests {
         assert_eq!(
             action.message(),
             "Are you sure you want to delete preset \"Boss\""
+        );
+        assert_eq!(action.parent(), None);
+    }
+
+    #[test]
+    fn delete_thumbnail_prompt_mirrors_upstream_copy() {
+        let action = ConfirmAction::DeleteThumbnail {
+            name: "Buffs".to_string(),
+        };
+        assert_eq!(action.title(), "Confirm deletion");
+        assert_eq!(
+            action.message(),
+            "Are you sure you want to delete thumbnail: 'Buffs'?"
         );
         assert_eq!(action.parent(), None);
     }

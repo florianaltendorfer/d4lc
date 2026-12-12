@@ -44,6 +44,7 @@ echo "[verify] local scripts"
 ./scripts/test_publish_draft_release.sh
 ./scripts/test_package_linux_release.sh
 ./scripts/test_check_upstream.sh
+./scripts/test_update_asset_manifest.sh
 ./scripts/test_release_artifact_checks.sh
 
 echo "[verify] release workflow gating"

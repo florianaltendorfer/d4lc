@@ -224,7 +224,7 @@ fn aspect_and_unique_indexes_expose_baseline_counts() {
         indexes
             .category_index(FuzzyCategory::Unique)
             .candidate_count(),
-        308
+        310
     );
 }
 
@@ -318,7 +318,7 @@ fn rune_and_sigil_indexes_expose_baseline_counts() {
         indexes
             .category_index(FuzzyCategory::Sigil)
             .candidate_count(),
-        340
+        350
     );
 }
 

@@ -19,6 +19,7 @@
 
 use std::path::{Path, PathBuf};
 
+mod dashboard;
 mod data_files;
 mod json;
 pub mod persistence;
@@ -28,6 +29,7 @@ mod settings;
 mod test_support;
 mod wpf_color;
 
+pub use dashboard::*;
 pub use data_files::*;
 pub use persistence::{
     interrupted_transactions, CommittedRevision, ConfigError, InterruptedTransaction, Recovery,

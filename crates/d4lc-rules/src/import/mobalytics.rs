@@ -1186,6 +1186,64 @@ where
     Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
+/// Upstream `D4Companion.Helpers.BoolConverter`, which `ParseJsonBuild`
+/// applies to every bool: `true`/`false`; a string that `bool.TryParse`
+/// reads (case-insensitive, surrounding white space and NULs ignored), a
+/// blank string (false) or `"1"` (true); any number (non-zero is true);
+/// `null` (false). Anything else does not read.
+fn upstream_bool<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error;
+    match Value::deserialize(deserializer)? {
+        Value::Bool(value) => Ok(value),
+        Value::Null => Ok(false),
+        Value::Number(number) => Ok(match number.as_i64() {
+            Some(integer) => integer != 0,
+            None => number.as_f64().is_some_and(|float| float != 0.0),
+        }),
+        Value::String(text) => {
+            let trimmed = text.trim_matches(|c: char| c.is_whitespace() || c == '\0');
+            if trimmed.eq_ignore_ascii_case("true") {
+                Ok(true)
+            } else if trimmed.eq_ignore_ascii_case("false") || text.trim().is_empty() {
+                Ok(false)
+            } else if text == "1" {
+                Ok(true)
+            } else {
+                Err(D::Error::custom(format!("'{text}' is not a boolean")))
+            }
+        }
+        other => Err(D::Error::custom(format!("{other} is not a boolean"))),
+    }
+}
+
+/// Upstream `D4Companion.Helpers.IntConverter`, which `ParseJsonBuild`
+/// applies to every int: `true`/`false` (1/0); a string that `int.TryParse`
+/// reads (surrounding ASCII white space and a sign allowed), any other
+/// string 0; an integral number in `i32` range (`GetInt32` throws on a
+/// fraction or overflow); `null` 0. Anything else does not read.
+fn upstream_int<'de, D>(deserializer: D) -> Result<i32, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error;
+    match Value::deserialize(deserializer)? {
+        Value::Bool(value) => Ok(i32::from(value)),
+        Value::Null => Ok(0),
+        Value::String(text) => Ok(text
+            .trim_matches(|c: char| matches!(c, '\u{9}'..='\u{d}' | ' '))
+            .parse::<i32>()
+            .unwrap_or(0)),
+        Value::Number(number) => number
+            .as_i64()
+            .and_then(|integer| i32::try_from(integer).ok())
+            .ok_or_else(|| D::Error::custom(format!("{number} is not a 32-bit integer"))),
+        other => Err(D::Error::custom(format!("{other} is not an integer"))),
+    }
+}
+
 /// A list whose `null` entries are skipped: Mobalytics marks an empty
 /// gear-stat position with `null` (live 2026-10); a `null` list is empty.
 fn null_list<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
@@ -1307,7 +1365,7 @@ struct MobalyticsModifiersJson {
 #[derive(Debug, Clone, Deserialize)]
 struct MobalyticsGearStatJson {
     id: String,
-    #[serde(default, deserialize_with = "null_as_default", rename = "isGreater")]
+    #[serde(default, deserialize_with = "upstream_bool", rename = "isGreater")]
     is_greater: bool,
 }
 
@@ -1338,6 +1396,7 @@ struct MobalyticsParagonNodeJson {
 
 #[derive(Debug, Clone, Deserialize)]
 struct MobalyticsParagonBoardJson {
+    #[serde(default, deserialize_with = "upstream_int")]
     rotation: i32,
     board: MobalyticsParagonBoardRefJson,
     glyph: Option<MobalyticsParagonGlyphRefJson>,
@@ -1428,8 +1487,8 @@ fn parse_mobalytics_build_json(
 
     // The slug flow: the preloaded state's `apollo.graphqlV2` queries. The
     // state carries unrelated queries of other shapes (banners, comments
-    // with an object `data`), so every query is inspected on its own and
-    // only the by-slug documents are read.
+    // with an object `data`), so every query is read on its own
+    // (upstream `ObjectToMobalyticsBuildWrapperQueryData`).
     let Ok(wrapper) = serde_json::from_str::<Value>(text) else {
         return Ok(None);
     };
@@ -1439,38 +1498,74 @@ fn parse_mobalytics_build_json(
     else {
         return Ok(None);
     };
-    for entry in queries
+    let first_entries: Vec<MobalyticsSlugQueryDocuments> = queries
         .iter()
-        .filter_map(|query| query.pointer("/state/data").and_then(Value::as_array))
-        .flatten()
-    {
-        let Some(documents) = entry.pointer("/game/documents") else {
-            continue;
-        };
-        for key in [
-            "userGeneratedDocumentBySlug",
-            "userGeneratedDocumentBySlugifiedName",
-        ] {
-            let Some(document) = documents.get(key) else {
-                continue;
-            };
-            let document: MobalyticsBuildDocumentWrapperJson =
-                serde_json::from_value(document.clone()).map_err(|error| {
-                    format!(
-                        "{MOBALYTICS_PARSE_BUILD_BY_SLUG_METHOD}: the Mobalytics {key} document \
-                         could not be read: {error}"
-                    )
-                })?;
-            if !document.data.id.trim().is_empty() {
-                return Ok(Some((
-                    build_mobalytics_build(&document.data),
-                    MOBALYTICS_PARSE_BUILD_BY_SLUG_METHOD,
-                )));
-            }
+        .filter_map(mobalytics_slug_query_first_entry)
+        .collect();
+    // Upstream `ParseJsonBuild` (a52216f5): the first query whose `data[0]`
+    // has a non-blank by-slug id, across ALL queries, before the first one
+    // with a non-blank slugified-name id.
+    for by_slug in [true, false] {
+        if let Some(document) = first_entries
+            .iter()
+            .filter_map(|entry| {
+                if by_slug {
+                    entry.by_slug.as_ref()
+                } else {
+                    entry.by_slugified_name.as_ref()
+                }
+            })
+            .find(|document| !document.data.id.trim().is_empty())
+        {
+            return Ok(Some((
+                build_mobalytics_build(&document.data),
+                MOBALYTICS_PARSE_BUILD_BY_SLUG_METHOD,
+            )));
         }
     }
 
     Ok(None)
+}
+
+/// The two build documents of a slug-flow query's first `data` entry.
+struct MobalyticsSlugQueryDocuments {
+    by_slug: Option<MobalyticsBuildDocumentWrapperJson>,
+    by_slugified_name: Option<MobalyticsBuildDocumentWrapperJson>,
+}
+
+/// Read one slug-flow query like upstream
+/// `ObjectToMobalyticsBuildWrapperQueryData` + `Data[0]`: a query whose
+/// `state.data` is not an array, or whose list holds a build document that
+/// does not read (in ANY entry, upstream deserializes the whole list), is
+/// skipped. Only the first entry's documents are used.
+///
+/// Where upstream would throw instead (an empty list, a `null` entry or
+/// `null` documents/game at `Data[0]`) the port skips the query as well.
+fn mobalytics_slug_query_first_entry(query: &Value) -> Option<MobalyticsSlugQueryDocuments> {
+    let entries = query.pointer("/state/data")?.as_array()?;
+    let mut first = None;
+    for (index, entry) in entries.iter().enumerate() {
+        let read = |key: &str| -> Result<Option<MobalyticsBuildDocumentWrapperJson>, ()> {
+            match entry
+                .pointer("/game/documents")
+                .and_then(|documents| documents.get(key))
+            {
+                None | Some(Value::Null) => Ok(None),
+                Some(document) => serde_json::from_value(document.clone())
+                    .map(Some)
+                    .map_err(|_| ()),
+            }
+        };
+        let by_slug = read("userGeneratedDocumentBySlug").ok()?;
+        let by_slugified_name = read("userGeneratedDocumentBySlugifiedName").ok()?;
+        if index == 0 {
+            first = Some(MobalyticsSlugQueryDocuments {
+                by_slug,
+                by_slugified_name,
+            });
+        }
+    }
+    first
 }
 
 /// Id of the builder state Mobalytics keeps next to the named variants.
@@ -1665,7 +1760,10 @@ fn mobalytics_collect_paragon_boards(
 ) -> Vec<MobalyticsParagonBoardExport> {
     let mut boards = Vec::new();
     for board in &variant.paragon.boards {
-        let board_name = normalize_mobalytics_board_slug(&board.board.slug);
+        // The board slug as delivered: node slugs carry it verbatim
+        // (`warlock-starter-board-x11-y14`); upstream a7efa398 dropped the
+        // `-starter-board` -> `-starting-board` renaming.
+        let board_name = board.board.slug.clone();
         let rotation = board.rotation.rem_euclid(360);
         let mut active_nodes = Vec::new();
         let has_nodes = variant
@@ -1752,17 +1850,6 @@ fn mobalytics_imported_paragon_board(board: &MobalyticsParagonBoardExport) -> Im
         rotation: degree_rotation_text(board.rotation).to_string(),
         active_nodes: board.active_nodes.clone(),
     }
-}
-
-fn normalize_mobalytics_board_slug(slug: &str) -> String {
-    slug.replace("barbarian-starter-board", "barbarian-starting-board")
-        .replace("druid-starter-board", "druid-starting-board")
-        .replace("necromancer-starter-board", "necromancer-starting-board")
-        .replace("paladin-starter-board", "paladin-starting-board")
-        .replace("rogue-starter-board", "rogue-starting-board")
-        .replace("sorcerer-starter-board", "sorcerer-starting-board")
-        .replace("spiritborn-starter-board", "spiritborn-starting-board")
-        .replace("warlock-starter-board", "warlock-starting-board")
 }
 
 fn select_mobalytics_variant<'a>(

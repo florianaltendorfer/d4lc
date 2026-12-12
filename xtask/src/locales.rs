@@ -170,7 +170,13 @@ fn parse_key_map(text: &str) -> Result<Vec<String>, Error> {
 
 /// The upstream commit the resx files were read at.
 fn upstream_revision(root: &Path) -> Result<String, Error> {
-    let lock = fs::read_to_string(root.join("upstream.lock"))?;
+    upstream_revision_from_lock(&fs::read_to_string(root.join("upstream.lock"))?)
+}
+
+/// The submodule (and with it the resx files) sits at the lock's
+/// `source_commit`/`source_release`; a lock that does not name them keeps
+/// the submodule at the reviewed commit.
+fn upstream_revision_from_lock(lock: &str) -> Result<String, Error> {
     let field = |name: &str| {
         lock.lines().find_map(|line| {
             let (key, value) = line.split_once('=')?;
@@ -181,7 +187,11 @@ fn upstream_revision(root: &Path) -> Result<String, Error> {
         field("last_reviewed_commit"),
         field("last_reviewed_release"),
     ) {
-        (Some(commit), Some(release)) => Ok(format!("{commit} ({release})")),
+        (Some(commit), Some(release)) => Ok(format!(
+            "{} ({})",
+            field("source_commit").unwrap_or(commit),
+            field("source_release").unwrap_or(release)
+        )),
         _ => Err("upstream.lock: missing last_reviewed_commit or last_reviewed_release".into()),
     }
 }
@@ -931,6 +941,25 @@ mod tests {
         let keys = parse_key_map("# header\nrsCapA  # note\n\nrsCapB\n").unwrap();
         assert_eq!(keys, ["rsCapA", "rsCapB"]);
         assert!(parse_key_map("rsCapA\nrsCapA\n").is_err());
+    }
+
+    /// The resx files are read from the submodule, which sits at the lock's
+    /// `source_commit`; the reviewed (parity) commit can be older.
+    #[test]
+    fn revision_names_the_source_commit_the_resx_were_read_at() {
+        let reviewed_only =
+            "last_reviewed_commit = \"abc123\"\nlast_reviewed_release = \"v1.2.3\"\n";
+        assert_eq!(
+            upstream_revision_from_lock(reviewed_only).unwrap(),
+            "abc123 (v1.2.3)"
+        );
+        let with_source =
+            format!("{reviewed_only}source_commit = \"def456\"\nsource_release = \"v1.3.0\"\n");
+        assert_eq!(
+            upstream_revision_from_lock(&with_source).unwrap(),
+            "def456 (v1.3.0)"
+        );
+        assert!(upstream_revision_from_lock("source_commit = \"def456\"\n").is_err());
     }
 }
 

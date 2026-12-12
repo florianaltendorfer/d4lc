@@ -68,8 +68,8 @@ fn import_mobalytics_build_variant_supports_slugified_name_fallback_and_rotation
     assert_matches_mobalytics_expected_import_fixture(&result, "build_slugified_rotation.json");
     assert_eq!(result.paragon_boards[0].rotation, "90°");
     assert_eq!(result.paragon_boards[0].active_nodes, vec![20, 39]);
-    assert_eq!(result.paragon_boards[0].name, "spiritborn-starting-board");
-    assert_eq!(result.paragon_boards[1].name, "warlock-starting-board");
+    assert_eq!(result.paragon_boards[0].name, "spiritborn-starter-board");
+    assert_eq!(result.paragon_boards[1].name, "warlock-starter-board");
 }
 
 #[test]
@@ -609,6 +609,48 @@ fn live_slug_state_with_foreign_query_shapes_parses_the_listed_variants() {
 }
 
 #[test]
+fn live_starter_board_slugs_keep_their_nodes() {
+    // Upstream a7efa398 ("Fixed paragon board imports") dropped the
+    // `x-starter-board` -> `x-starting-board` renaming: the site's node
+    // slugs carry the board slug as delivered (`warlock-starter-board-x11-y14`
+    // in the live captures), so the renamed board matched no node.
+    let cases = [
+        (
+            "build-by-slug.diablo4state.json",
+            "https://mobalytics.gg/diablo-4/builds/warlock-blazing-scream",
+            "warlock-starter-board",
+        ),
+        (
+            "build-by-id.graphql.json",
+            "https://mobalytics.gg/diablo-4/profile/littlegrief-ic8lxh/builds/a682e939-08d1-41b3-a90d-bb2f51bf8e0d",
+            "sorcerer-starter-board",
+        ),
+    ];
+    for (fixture, url, slug) in cases {
+        let (build, warnings) =
+            parse_mobalytics_graphql_build_with_warnings(&live_fixture(fixture), url, true)
+                .expect("readable")
+                .expect("a document");
+        let warning = format!("No nodes found for paragon board {slug}.");
+        assert!(!warnings.contains(&warning), "{fixture}: {warnings:?}");
+        let starter_boards: Vec<_> = build
+            .variants
+            .iter()
+            .flat_map(|variant| &variant.paragon_boards)
+            .filter(|board| board.name.contains("-start"))
+            .collect();
+        assert!(!starter_boards.is_empty(), "{fixture}");
+        for board in starter_boards {
+            assert_eq!(board.name, slug, "{fixture}");
+            assert!(
+                board.nodes.iter().any(|node| *node),
+                "{fixture}: {slug} nodes"
+            );
+        }
+    }
+}
+
+#[test]
 fn live_profile_builds_state_lists_every_published_build() {
     let url = "https://mobalytics.gg/diablo-4/profile/mrronit";
     let profile =
@@ -621,6 +663,236 @@ fn live_profile_builds_state_lists_every_published_build() {
     assert!(profile.variants.iter().all(|v| v
         .url
         .starts_with("https://mobalytics.gg/diablo-4/profile/mrronit/builds/")));
+}
+
+// -----------------------------------------------------------------------
+// Slug-flow query selection (upstream ParseJsonBuild @ a52216f5,
+// fd6f474c/e3706558, ObjectToMobalyticsBuildWrapperQueryData). Synthetic
+// preloaded states built from that source, not provider captures.
+// -----------------------------------------------------------------------
+
+const BY_SLUG: &str = "userGeneratedDocumentBySlug";
+const BY_SLUGIFIED_NAME: &str = "userGeneratedDocumentBySlugifiedName";
+const SLUG_URL: &str = "https://mobalytics.gg/diablo-4/builds/synthetic";
+
+fn synthetic_slug_state(queries: serde_json::Value) -> String {
+    serde_json::json!({ "apollo": { "graphqlV2": { "queries": queries } } }).to_string()
+}
+
+fn synthetic_document(id: &str) -> serde_json::Value {
+    serde_json::json!({ "data": { "id": id, "data": { "name": format!("Build {id}") } } })
+}
+
+fn synthetic_entry(key: &str, document: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({ "game": { "documents": { key: document } } })
+}
+
+fn synthetic_query(entries: Vec<serde_json::Value>) -> serde_json::Value {
+    serde_json::json!({ "state": { "data": entries } })
+}
+
+fn slug_build_id(queries: serde_json::Value) -> Result<Option<String>, String> {
+    Ok(
+        parse_mobalytics_graphql_build(&synthetic_slug_state(queries), SLUG_URL, false)?
+            .map(|build| build.id),
+    )
+}
+
+#[test]
+fn slug_flow_prefers_a_by_slug_document_in_any_query_over_a_slugified_name() {
+    // Upstream looks for a by-slug id across ALL queries first and only then
+    // falls back to the slugified-name document.
+    let queries = serde_json::json!([
+        synthetic_query(vec![synthetic_entry(
+            BY_SLUGIFIED_NAME,
+            synthetic_document("A")
+        )]),
+        synthetic_query(vec![synthetic_entry(BY_SLUG, synthetic_document("B"))]),
+    ]);
+    assert_eq!(slug_build_id(queries), Ok(Some("B".to_string())));
+}
+
+#[test]
+fn slug_flow_skips_a_query_whose_document_does_not_read() {
+    // ObjectToMobalyticsBuildWrapperQueryData catches the deserialization
+    // error and returns null: that query is skipped, the next one is used.
+    let unreadable = serde_json::json!({ "data": { "id": 7, "data": { "name": "Broken" } } });
+    let queries = serde_json::json!([
+        synthetic_query(vec![synthetic_entry(BY_SLUG, unreadable.clone())]),
+        synthetic_query(vec![synthetic_entry(BY_SLUG, synthetic_document("B"))]),
+    ]);
+    assert_eq!(slug_build_id(queries), Ok(Some("B".to_string())));
+
+    // A query is read as a whole: an unreadable document later in the list
+    // or under the other key discards the readable one next to it.
+    let queries = serde_json::json!([
+        synthetic_query(vec![
+            synthetic_entry(BY_SLUG, synthetic_document("A")),
+            synthetic_entry(BY_SLUG, unreadable.clone()),
+        ]),
+        synthetic_query(vec![serde_json::json!({ "game": { "documents": {
+            BY_SLUG: synthetic_document("B"),
+            BY_SLUGIFIED_NAME: unreadable,
+        } } })]),
+    ]);
+    assert_eq!(slug_build_id(queries), Ok(None));
+}
+
+#[test]
+fn slug_flow_reads_only_the_first_entry_of_a_query() {
+    // Upstream inspects `Data[0]` only.
+    let queries = serde_json::json!([synthetic_query(vec![
+        serde_json::json!({ "game": { "documents": {} } }),
+        synthetic_entry(BY_SLUG, synthetic_document("X")),
+    ])]);
+    assert_eq!(slug_build_id(queries), Ok(None));
+}
+
+#[test]
+fn slug_flow_tolerates_mixed_query_shapes() {
+    // Object `data` (comments), non-array data, a missing state and blank
+    // ids are passed over; the by-slug document after them is used.
+    let queries = serde_json::json!([
+        { "state": { "data": { "comments": [] } } },
+        { "state": { "data": "unexpected" } },
+        { "queryKey": ["no-state"] },
+        synthetic_query(vec![synthetic_entry(BY_SLUG, synthetic_document("  "))]),
+        synthetic_query(vec![synthetic_entry(BY_SLUGIFIED_NAME, synthetic_document("S"))]),
+        synthetic_query(vec![synthetic_entry(BY_SLUG, synthetic_document("B"))]),
+    ]);
+    assert_eq!(slug_build_id(queries), Ok(Some("B".to_string())));
+
+    // Only slugified-name documents: the first non-blank one wins.
+    let queries = serde_json::json!([
+        synthetic_query(vec![synthetic_entry(
+            BY_SLUGIFIED_NAME,
+            synthetic_document("")
+        )]),
+        synthetic_query(vec![synthetic_entry(
+            BY_SLUGIFIED_NAME,
+            synthetic_document("S")
+        )]),
+    ]);
+    assert_eq!(slug_build_id(queries), Ok(Some("S".to_string())));
+}
+
+#[test]
+fn build_document_reads_bools_and_ints_like_upstreams_converters() {
+    // ParseJsonBuild deserializes with D4Companion.Helpers.BoolConverter and
+    // IntConverter (unchanged since the pin): string, number and null forms
+    // are accepted, a missing rotation is 0. Synthetic GraphQL body built
+    // from those converters, not a provider capture.
+    let document = serde_json::json!({
+        "id": "lenient",
+        "data": {
+            "name": "Lenient",
+            "buildVariants": { "values": [{
+                "id": "v1",
+                "genericBuilder": { "slots": [{
+                    "gameSlotSlug": "helm",
+                    "gameEntity": { "slug": "helm", "type": "items", "modifiers": { "gearStats": [
+                        { "id": "a", "isGreater": "True" },
+                        { "id": "b", "isGreater": " false " },
+                        { "id": "c", "isGreater": "1" },
+                        { "id": "d", "isGreater": "" },
+                        { "id": "e", "isGreater": 2 },
+                        { "id": "f", "isGreater": 0 },
+                        { "id": "g", "isGreater": 0.5 },
+                        { "id": "h", "isGreater": null },
+                        { "id": "i", "isGreater": true }
+                    ] } }
+                }] },
+                "paragon": { "nodes": [], "boards": [
+                    { "rotation": "90", "board": { "slug": "b1" } },
+                    { "rotation": " 270 ", "board": { "slug": "b2" } },
+                    { "board": { "slug": "b3" } },
+                    { "rotation": null, "board": { "slug": "b4" } },
+                    { "rotation": "abc", "board": { "slug": "b5" } },
+                    { "rotation": false, "board": { "slug": "b6" } },
+                    { "rotation": 450, "board": { "slug": "b7" } }
+                ] }
+            }] }
+        }
+    });
+    let body = serde_json::json!({ "data": { "game": { "documents": {
+        "userGeneratedDocumentById": { "data": document }
+    } } } })
+    .to_string();
+    let build = parse_mobalytics_graphql_build(&body, SLUG_URL, true)
+        .expect("readable")
+        .expect("a document");
+    let variant = &build.variants[0];
+    let greater: Vec<(&str, bool)> = variant
+        .helm
+        .iter()
+        .map(|affix| (affix.affix_text.as_str(), affix.is_greater))
+        .collect();
+    assert_eq!(
+        greater,
+        [
+            ("a", true),
+            ("b", false),
+            ("c", true),
+            ("d", false),
+            ("e", true),
+            ("f", false),
+            ("g", true),
+            ("h", false),
+            ("i", true)
+        ]
+    );
+    let rotations: Vec<(&str, &str)> = variant
+        .paragon_boards
+        .iter()
+        .map(|board| (board.name.as_str(), board.rotation.as_str()))
+        .collect();
+    assert_eq!(
+        rotations,
+        [
+            ("b1", "90°"),
+            ("b2", "270°"),
+            ("b3", "0°"),
+            ("b4", "0°"),
+            ("b5", "0°"),
+            ("b6", "0°"),
+            ("b7", "90°")
+        ]
+    );
+}
+
+#[test]
+fn build_document_rejects_values_upstreams_converters_reject() {
+    // BoolConverter throws on any other string; IntConverter's GetInt32
+    // throws on a fraction. The by-id body is then unreadable.
+    for (field, value) in [
+        ("isGreater", serde_json::json!("yes")),
+        ("isGreater", serde_json::json!([true])),
+        ("rotation", serde_json::json!(90.5)),
+        ("rotation", serde_json::json!({ "deg": 90 })),
+    ] {
+        let mut stat = serde_json::json!({ "id": "a" });
+        let mut board = serde_json::json!({ "rotation": 0, "board": { "slug": "b1" } });
+        if field == "isGreater" {
+            stat[field] = value.clone();
+        } else {
+            board[field] = value.clone();
+        }
+        let body = serde_json::json!({ "data": { "game": { "documents": {
+            "userGeneratedDocumentById": { "data": {
+                "id": "strict",
+                "data": { "name": "Strict", "buildVariants": { "values": [{
+                    "id": "v1",
+                    "genericBuilder": { "slots": [{ "gameSlotSlug": "helm",
+                        "gameEntity": { "slug": "helm", "modifiers": { "gearStats": [stat] } } }] },
+                    "paragon": { "nodes": [], "boards": [board] }
+                }] } }
+            } }
+        } } } })
+        .to_string();
+        let error = parse_mobalytics_graphql_build(&body, SLUG_URL, true)
+            .expect_err(&format!("{field}: {value} must not read"));
+        assert!(error.contains("could not be read"), "{error}");
+    }
 }
 
 #[test]

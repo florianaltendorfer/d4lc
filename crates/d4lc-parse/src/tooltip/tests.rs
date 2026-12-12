@@ -15,7 +15,7 @@ fn parsed_affixes_carry_tuning_prisms_from_imported_data() {
         .affixes
         .first()
         .unwrap_or_else(|| panic!("missing affix"));
-    // The enUS v3.2.0 data records TuningPrisms for the matched
+    // The vendored enUS data records TuningPrisms for the matched
     // "Attack Speed" affix entry.
     assert_eq!(affix.tuning_prisms, vec!["TuningStone_1".to_string()]);
 

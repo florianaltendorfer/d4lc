@@ -417,7 +417,7 @@ fn ensure_affix_catalog(state: &mut AppState) {
 /// `AffixManager.GetAffixDescription` → `AffixInfo.Description`), so an id
 /// the index knows must never fall back to the preset file's own text. The
 /// index joins the ids a single data row covers into its `IdName`
-/// (`AttackSpeed;AttackSpeed_Greater;…`, 698 of the 894 enUS affix rows),
+/// (`AttackSpeed;AttackSpeed_Greater;…`, 706 of the 905 enUS affix rows),
 /// while the shipped preset files address one member at a time
 /// (`Config/AffixPresets-v2.json` stores `Life`, `AttackSpeed`,
 /// `X2_DamageType_Fire`), so the lookup accepts the row that *lists* the id

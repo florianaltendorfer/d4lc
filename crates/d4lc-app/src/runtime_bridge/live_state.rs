@@ -941,6 +941,7 @@ pub fn current_item_event(
                     is_greater: affix.is_greater,
                     is_implicit: affix.is_implicit,
                     is_tempered: affix.is_tempered,
+                    tuning_prisms: affix.tuning_prisms.clone(),
                     matched_by_rule: row_matched_by_rule(affix_traces, affix.row_id),
                 })
                 .collect(),

@@ -194,7 +194,9 @@ impl SetAffixDraft {
 ///
 /// ## Validation rules
 ///
-/// - `id` must be non-empty and at most 64 characters.
+/// - `id` must be non-empty. It has no length limit: upstream ids are the
+///   catalog `IdName` (`SetAffixViewModel` uses `_affixInfo.IdName`), which
+///   joins every variant id with ';' and is often hundreds of characters.
 /// - `color` must be non-empty and at most 16 characters.
 /// - `edit_index` must be either `-1` (new entry) or a valid
 ///   index into the selected preset's entries. For a new entry
@@ -209,9 +211,6 @@ pub fn confirm_set_affix_draft(
 ) -> Result<Vec<AffixEffect>, String> {
     if draft.id.is_empty() {
         return Err("Affix id is required.".to_string());
-    }
-    if draft.id.chars().count() > 64 {
-        return Err("Affix id must be 64 characters or fewer.".to_string());
     }
     if draft.color.is_empty() {
         return Err("Color is required.".to_string());
@@ -357,7 +356,8 @@ pub fn affix_slot_index(token: &str) -> Option<usize> {
 
 /// Append one per-slot affix entry to a preset, mirroring upstream
 /// `AffixManager.AddAffix` (AffixManager.cs:141-158): the entry carries the
-/// clicked item type and the normal-color default, and every click appends
+/// clicked item type, the normal-color default and the affix's catalog
+/// `TuningPrisms` (`affixInfo.TuningPrisms.ToList()`), and every click appends
 /// a new entry (upstream does not dedupe — the SetAffix dialog's Done gate
 /// rejects the resulting duplicates instead).
 ///
@@ -369,6 +369,7 @@ pub fn append_affix_slot_entry(
     affix_id: &str,
     slot_token: &str,
     color: &str,
+    tuning_prisms: &[String],
 ) -> Result<PresetEntry, String> {
     if affix_slot_index(slot_token).is_none() {
         return Err(format!("Unknown affix item type {slot_token:?}."));
@@ -388,7 +389,7 @@ pub fn append_affix_slot_entry(
         is_greater: false,
         is_implicit: false,
         is_tempered: false,
-        tuning_prisms: Vec::new(),
+        tuning_prisms: tuning_prisms.to_vec(),
     };
     preset.entries.push(entry.clone());
     state.rules_revision = state.rules_revision.saturating_add(1);
@@ -409,6 +410,96 @@ pub fn affix_slot_counters(entries: &[PresetEntry], affix_id: &str) -> [usize; 1
         }
     }
     counters
+}
+
+/// The SetAffix dialog's "On Any Item" switch (upstream ac69bb36,
+/// `SetAffixViewModel.IsAffixPlacedOnAnyItem` /
+/// `IsAffixPlacedOnAnyItemEnabled`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AffixOnAnyItemState {
+    /// On when any affix entry of the id is `IsAnyType`.
+    pub is_on: bool,
+    /// Enabled when the preset holds at least one affix entry of the id.
+    pub enabled: bool,
+}
+
+fn affix_entries_of<'a>(
+    entries: impl IntoIterator<Item = &'a PresetEntry>,
+    affix_id: &'a str,
+) -> impl Iterator<Item = &'a PresetEntry> {
+    entries
+        .into_iter()
+        .filter(move |entry| entry.kind == PresetEntryKind::Affix && entry.id == affix_id)
+}
+
+/// Project the "On Any Item" switch for `affix_id` from the selected
+/// preset's entries. Only affix entries count: upstream reads the preset's
+/// `ItemAffixes`, and the id test is ordinal (`a.Id.Equals(IdName)`).
+pub fn affix_on_any_item_state(entries: &[PresetEntry], affix_id: &str) -> AffixOnAnyItemState {
+    let mut state = AffixOnAnyItemState::default();
+    for entry in affix_entries_of(entries, affix_id) {
+        state.enabled = true;
+        state.is_on |= entry.is_any_type;
+    }
+    state
+}
+
+/// The "On Any Item" setter (`IsAffixPlacedOnAnyItem.set`, which writes
+/// `ItemAffixVM.IsAnyType` and so `AffixManager.SetIsAnyType`): every affix
+/// entry of `affix_id` in the preset gets `value`. Returns how many entries
+/// carry the id; with none (the switch is disabled upstream) nothing changes.
+/// The rules revision is bumped when entries were written; the caller saves
+/// the presets like `ItemAffixVM.IsAnyType` does (`SaveAffixPresets`).
+pub fn set_affix_on_any_item(
+    state: &mut AffixPresetEditorState,
+    preset_name: &str,
+    affix_id: &str,
+    value: bool,
+) -> Result<usize, String> {
+    let preset = state
+        .presets
+        .iter_mut()
+        .find(|preset| preset.name == preset_name)
+        .ok_or_else(|| format!("preset '{preset_name}' not found"))?;
+    let mut count = 0;
+    for entry in preset
+        .entries
+        .iter_mut()
+        .filter(|entry| entry.kind == PresetEntryKind::Affix && entry.id == affix_id)
+    {
+        entry.is_any_type = value;
+        count += 1;
+    }
+    if count > 0 {
+        state.rules_revision = state.rules_revision.saturating_add(1);
+    }
+    Ok(count)
+}
+
+/// The SetAffix dialog's selection-change validation
+/// (`Receive(SelectedAffixesChangedMessage)`, "Validate 'On any item'"):
+/// when some but not all affix entries of `affix_id` are any-type, all of
+/// them become any-type. Returns whether entries changed (the caller then
+/// saves the presets).
+pub fn sync_affix_on_any_item(
+    state: &mut AffixPresetEditorState,
+    preset_name: &str,
+    affix_id: &str,
+) -> Result<bool, String> {
+    let preset = state
+        .presets
+        .iter()
+        .find(|preset| preset.name == preset_name)
+        .ok_or_else(|| format!("preset '{preset_name}' not found"))?;
+    let (count, any_type) = affix_entries_of(&preset.entries, affix_id)
+        .fold((0_usize, 0_usize), |(count, any_type), entry| {
+            (count + 1, any_type + usize::from(entry.is_any_type))
+        });
+    if any_type > 0 && count != any_type {
+        set_affix_on_any_item(state, preset_name, affix_id, true)?;
+        return Ok(true);
+    }
+    Ok(false)
 }
 
 /// One duplicate group of the selected affixes, keyed like the upstream
@@ -643,6 +734,8 @@ pub fn rule_setting_selection_patch(key: &str, value: &str) -> Option<AffixFamil
 pub struct SetAffixDialogSeed {
     pub slot_counters: [usize; 10],
     pub minimal_affix_value: Option<f64>,
+    /// The "On Any Item" switch ([`affix_on_any_item_state`]).
+    pub on_any_item: AffixOnAnyItemState,
 }
 
 /// Project the SetAffix dialog's seed values from the selected preset's
@@ -655,6 +748,7 @@ pub fn set_affix_dialog_seed(
     SetAffixDialogSeed {
         slot_counters: affix_slot_counters(entries, affix_id),
         minimal_affix_value: minimal_affix_values.get(affix_id).copied(),
+        on_any_item: affix_on_any_item_state(entries, affix_id),
     }
 }
 
@@ -859,11 +953,26 @@ mod tests {
     }
 
     #[test]
-    fn confirm_set_affix_draft_rejects_oversized_id() {
-        let oversized = "A".repeat(65);
-        let draft = SetAffixDraft::new(-1, &oversized, "", "#FF0000", false, false, false);
-        let result = confirm_set_affix_draft(&draft, Some("Test"), 0);
-        assert!(result.is_err());
+    fn confirm_set_affix_draft_accepts_a_catalog_length_id() {
+        // Upstream affix ids are the catalog `IdName`, which joins every
+        // variant id with ';' and has no length limit (the enUS AttackSpeed
+        // row alone is several hundred characters; 671 of 905 enUS affix
+        // ids are longer than 64). Synthetic id of that shape:
+        let long_id = (0..40)
+            .map(|index| format!("AttackSpeed_Variant_{index}"))
+            .collect::<Vec<_>>()
+            .join(";");
+        assert!(long_id.chars().count() > 64);
+        let draft = SetAffixDraft::new(-1, &long_id, "helm", "#FF0000", false, false, false);
+        assert_eq!(
+            confirm_set_affix_draft(&draft, Some("Test"), 0),
+            Ok(vec![AffixEffect::PersistConfig])
+        );
+        let edit = SetAffixDraft::new(0, &long_id, "helm", "#00FF00", false, false, false);
+        assert_eq!(
+            confirm_set_affix_draft(&edit, Some("Test"), 1),
+            Ok(vec![AffixEffect::PersistConfig])
+        );
     }
 
     #[test]
@@ -984,8 +1093,9 @@ mod tests {
     fn append_affix_slot_entry_appends_a_typed_entry_and_bumps_the_revision() {
         let mut editor = sample_editor();
         let revision = editor.rules_revision;
-        let entry = append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000")
-            .expect("known slot should append");
+        let entry =
+            append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000", &[])
+                .expect("known slot should append");
         assert_eq!(entry.kind, PresetEntryKind::Affix);
         assert_eq!(entry.id, "AttackSpeed");
         assert_eq!(entry.item_type.as_deref(), Some("helm"));
@@ -993,7 +1103,7 @@ mod tests {
         assert_eq!(editor.rules_revision, revision + 1);
 
         // Upstream appends on every click — no dedupe (AffixManager.cs:141-158).
-        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000")
+        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000", &[])
             .expect("second click appends again");
         assert_eq!(editor.presets[0].entries.len(), 2);
     }
@@ -1001,8 +1111,12 @@ mod tests {
     #[test]
     fn append_affix_slot_entry_rejects_unknown_slots_and_presets() {
         let mut editor = sample_editor();
-        assert!(append_affix_slot_entry(&mut editor, "Test", "x", "charm", "#FF0000").is_err());
-        assert!(append_affix_slot_entry(&mut editor, "Missing", "x", "helm", "#FF0000").is_err());
+        assert!(
+            append_affix_slot_entry(&mut editor, "Test", "x", "charm", "#FF0000", &[]).is_err()
+        );
+        assert!(
+            append_affix_slot_entry(&mut editor, "Missing", "x", "helm", "#FF0000", &[]).is_err()
+        );
         assert!(editor.presets[0].entries.is_empty());
     }
 
@@ -1261,6 +1375,157 @@ mod tests {
                 sigil_display_mode: None,
             }
         );
+    }
+
+    // ── "On Any Item" (upstream ac69bb36, SetAffixViewModel.cs) ──
+
+    fn any_type(mut entry: PresetEntry) -> PresetEntry {
+        entry.is_any_type = true;
+        entry
+    }
+
+    #[test]
+    fn on_any_item_state_follows_the_upstream_getters() {
+        let entries = vec![
+            affix_entry("AttackSpeed", Some("helm")),
+            any_type(affix_entry("AttackSpeed", Some("ring"))),
+            affix_entry("CritChance", Some("helm")),
+            PresetEntry::non_affix(PresetEntryKind::Aspect, "Aspect_X", None, "#FF0000"),
+        ];
+        // IsAffixPlacedOnAnyItem: any entry of the id is any-type.
+        // IsAffixPlacedOnAnyItemEnabled: any entry of the id exists.
+        assert_eq!(
+            affix_on_any_item_state(&entries, "AttackSpeed"),
+            AffixOnAnyItemState {
+                is_on: true,
+                enabled: true
+            }
+        );
+        assert_eq!(
+            affix_on_any_item_state(&entries, "CritChance"),
+            AffixOnAnyItemState {
+                is_on: false,
+                enabled: true
+            }
+        );
+        assert_eq!(
+            affix_on_any_item_state(&entries, "Missing"),
+            AffixOnAnyItemState {
+                is_on: false,
+                enabled: false
+            }
+        );
+        // Only the preset's affixes count (upstream reads ItemAffixes); an
+        // aspect entry is any-type by construction but is no affix.
+        assert_eq!(
+            affix_on_any_item_state(&entries, "Aspect_X"),
+            AffixOnAnyItemState {
+                is_on: false,
+                enabled: false
+            }
+        );
+    }
+
+    #[test]
+    fn set_affix_on_any_item_writes_every_entry_of_the_affix() {
+        let mut editor = sample_editor();
+        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000", &[])
+            .unwrap();
+        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "ring", "#FF0000", &[])
+            .unwrap();
+        append_affix_slot_entry(&mut editor, "Test", "CritChance", "helm", "#FF0000", &[]).unwrap();
+        let revision = editor.rules_revision;
+
+        assert_eq!(
+            set_affix_on_any_item(&mut editor, "Test", "AttackSpeed", true),
+            Ok(2)
+        );
+        let flags: Vec<(&str, bool)> = editor.presets[0]
+            .entries
+            .iter()
+            .map(|entry| (entry.id.as_str(), entry.is_any_type))
+            .collect();
+        assert_eq!(
+            flags,
+            [
+                ("AttackSpeed", true),
+                ("AttackSpeed", true),
+                ("CritChance", false)
+            ]
+        );
+        assert_eq!(editor.rules_revision, revision + 1);
+
+        assert_eq!(
+            set_affix_on_any_item(&mut editor, "Test", "AttackSpeed", false),
+            Ok(2)
+        );
+        assert!(editor.presets[0]
+            .entries
+            .iter()
+            .all(|entry| !entry.is_any_type));
+
+        // No entry of the id (the toggle is disabled upstream): nothing
+        // changes; an unknown preset is an error.
+        let revision = editor.rules_revision;
+        assert_eq!(
+            set_affix_on_any_item(&mut editor, "Test", "Missing", true),
+            Ok(0)
+        );
+        assert_eq!(editor.rules_revision, revision);
+        assert!(set_affix_on_any_item(&mut editor, "Nope", "AttackSpeed", true).is_err());
+    }
+
+    #[test]
+    fn sync_affix_on_any_item_completes_a_mixed_selection() {
+        // Receive(SelectedAffixesChangedMessage): some but not all entries
+        // of the id any-type -> all of them become any-type.
+        let mut editor = sample_editor();
+        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "helm", "#FF0000", &[])
+            .unwrap();
+        set_affix_on_any_item(&mut editor, "Test", "AttackSpeed", true).unwrap();
+        append_affix_slot_entry(&mut editor, "Test", "AttackSpeed", "ring", "#FF0000", &[])
+            .unwrap();
+        append_affix_slot_entry(&mut editor, "Test", "CritChance", "helm", "#FF0000", &[]).unwrap();
+        let revision = editor.rules_revision;
+
+        assert_eq!(
+            sync_affix_on_any_item(&mut editor, "Test", "AttackSpeed"),
+            Ok(true)
+        );
+        assert!(editor.presets[0]
+            .entries
+            .iter()
+            .filter(|entry| entry.id == "AttackSpeed")
+            .all(|entry| entry.is_any_type));
+        assert_eq!(editor.rules_revision, revision + 1);
+
+        // Already uniform (all on, or all off): nothing to do.
+        assert_eq!(
+            sync_affix_on_any_item(&mut editor, "Test", "AttackSpeed"),
+            Ok(false)
+        );
+        assert_eq!(
+            sync_affix_on_any_item(&mut editor, "Test", "CritChance"),
+            Ok(false)
+        );
+        assert!(!editor.presets[0].entries[2].is_any_type);
+        assert_eq!(editor.rules_revision, revision + 1);
+    }
+
+    #[test]
+    fn set_affix_dialog_seed_projects_the_on_any_item_state() {
+        let entries = vec![
+            affix_entry("AttackSpeed", Some("helm")),
+            any_type(affix_entry("AttackSpeed", Some("ring"))),
+            affix_entry("CritChance", Some("helm")),
+        ];
+        let minimal_values = std::collections::BTreeMap::new();
+        let seed = set_affix_dialog_seed(&entries, "AttackSpeed", &minimal_values);
+        assert!(seed.on_any_item.is_on && seed.on_any_item.enabled);
+        let seed = set_affix_dialog_seed(&entries, "CritChance", &minimal_values);
+        assert!(!seed.on_any_item.is_on && seed.on_any_item.enabled);
+        let seed = set_affix_dialog_seed(&entries, "Missing", &minimal_values);
+        assert!(!seed.on_any_item.is_on && !seed.on_any_item.enabled);
     }
 
     #[test]

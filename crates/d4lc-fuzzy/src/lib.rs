@@ -869,7 +869,7 @@ mod tests {
             indexes
                 .category_index(FuzzyCategory::Affix)
                 .candidate_count(),
-            894
+            905
         );
         assert_eq!(
             indexes
@@ -881,7 +881,7 @@ mod tests {
             indexes
                 .category_index(FuzzyCategory::Unique)
                 .candidate_count(),
-            308
+            310
         );
         assert_eq!(
             indexes
@@ -893,7 +893,7 @@ mod tests {
             indexes
                 .category_index(FuzzyCategory::Sigil)
                 .candidate_count(),
-            340
+            350
         );
     }
 
@@ -1089,7 +1089,7 @@ mod tests {
         let repo = AssetRepository::new(workspace_root());
         let indexes = FuzzyIndexes::load(&repo, "enUS").unwrap_or_else(|error| panic!("{error}"));
 
-        // The enUS v3.2.0 data records TuningPrisms for this affix entry.
+        // The vendored enUS data records TuningPrisms for this affix entry.
         assert_eq!(
             indexes.affix_tuning_prisms("UNIQUE_AttackSpeed_CoreSpenders"),
             vec!["TuningStone_1".to_string()]

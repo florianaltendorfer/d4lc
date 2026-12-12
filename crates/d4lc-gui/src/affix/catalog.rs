@@ -315,14 +315,14 @@ mod tests {
     use d4lc_assets::AssetRepository;
     use std::path::PathBuf;
 
-    /// The vendored v3.2.0 enUS index sizes the catalog projects (the
-    /// Uniques/Sigils counts fold same-label rows onto the first row's id,
-    /// see `d4lc_rules::catalog`).
-    const ENUS_AFFIXES: usize = 894;
+    /// The vendored enUS index sizes (upstream v5.5.0.0, game v3.2.3) the
+    /// catalog projects (the Uniques/Sigils counts fold same-label rows
+    /// onto the first row's id, see `d4lc_rules::catalog`).
+    const ENUS_AFFIXES: usize = 905;
     const ENUS_ASPECTS: usize = 523;
     /// Canonical sigil ids minus the two `Misc` rows upstream never
     /// allows (AffixViewModel.cs:1286-1289).
-    const ENUS_SIGILS_FILTERED: usize = 331;
+    const ENUS_SIGILS_FILTERED: usize = 333;
     const ENUS_RUNES: usize = 52;
 
     fn catalog() -> AffixCatalog {
@@ -365,7 +365,7 @@ mod tests {
         );
         assert_eq!(
             project(CatalogKind::Unique, &catalog, &[], &filter).len(),
-            306
+            309
         );
         assert_eq!(
             project(CatalogKind::Rune, &catalog, &[], &filter).len(),

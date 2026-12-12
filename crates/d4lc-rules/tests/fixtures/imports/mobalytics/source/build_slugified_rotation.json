@@ -140,16 +140,16 @@
                                 "paragon": {
                                   "nodes": [
                                     {
-                                      "slug": "spiritborn-starting-board-x1-y1"
+                                      "slug": "spiritborn-starter-board-x1-y1"
                                     },
                                     {
-                                      "slug": "spiritborn-starting-board-x2-y3"
+                                      "slug": "spiritborn-starter-board-x2-y3"
                                     },
                                     {
-                                      "slug": "warlock-starting-board-x1-y1"
+                                      "slug": "warlock-starter-board-x1-y1"
                                     },
                                     {
-                                      "slug": "warlock-starting-board-x2-y2"
+                                      "slug": "warlock-starter-board-x2-y2"
                                     }
                                   ],
                                   "boards": [

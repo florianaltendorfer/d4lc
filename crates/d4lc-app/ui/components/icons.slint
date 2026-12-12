@@ -163,6 +163,35 @@ export component TooltipIcon {
 }
 
 // Upstream Kind=ScaleBalance — the Trading nav entry (MainWindow.xaml:121).
+// Dashboard rail entry (upstream Kind=MonitorDashboard): a monitor on a
+// stand with three panels. Drawn for the port, not copied path data.
+export component MonitorDashboardIcon {
+    in property <color> icon-color: #FFFFFF;
+
+    preferred-width: 24px;
+    preferred-height: 24px;
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M 3 4 L 21 4 L 21 16 L 3 16 Z M 12 16 L 12 20 M 8 20 L 16 20";
+        stroke: icon-color;
+        stroke-width: IconMetrics.stroke(parent.width, 2.0);
+        fill: transparent;
+    }
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M 6 7 L 13 7 L 13 10 L 6 10 Z M 15 7 L 18 7 L 18 13 L 15 13 Z M 6 11.5 L 13 11.5 L 13 13 L 6 13 Z";
+        fill: icon-color;
+    }
+}
+
 export component ScaleBalanceIcon {
     in property <color> icon-color: #FFFFFF;
 

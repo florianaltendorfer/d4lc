@@ -51,8 +51,9 @@ use std::rc::Rc;
 use d4lc_gui::affix::{
     affix_duplicate_groups, append_affix_slot_entry, clamp_minimal_affix_value,
     confirm_set_affix_color_draft, confirm_set_affix_draft, next_sigil_dungeon_tier,
-    rule_setting_selection_patch, rule_setting_toggle_patch, AffixFamilyConfigPatch,
-    SetAffixColorDraft, SetAffixDraft, SIGIL_DUNGEON_TIER_DEFAULT,
+    rule_setting_selection_patch, rule_setting_toggle_patch,
+    set_affix_on_any_item as set_entries_on_any_item, sync_affix_on_any_item,
+    AffixFamilyConfigPatch, SetAffixColorDraft, SetAffixDraft, SIGIL_DUNGEON_TIER_DEFAULT,
 };
 use slint::VecModel;
 
@@ -159,13 +160,23 @@ fn confirm_set_affix(
     // selected preset. edit_entry upserts by key (kind, id,
     // item_type) so re-adding the same id replaces the existing
     // entry.
+    let draft_id = draft.id.clone();
     let mut entry = draft.into_preset_entry();
+    if edit_index < 0 {
+        // A new entry is a manual add like upstream AffixManager.AddAffix,
+        // which copies the catalog prisms (same as `add_affix_slot`).
+        entry.tuning_prisms = catalog_tuning_prisms(state, &draft_id);
+    }
     preserve_entry_metadata_on_edit(&mut entry, edit_index, state);
     let preset_name = selected.ok_or_else(|| "No preset selected.".to_string())?;
     state
         .affix_preset_editor
         .edit_entry(&preset_name, entry)
         .map_err(|e| format!("Failed to save affix entry: {e}"))?;
+    // The selection changed: complete a mixed "On Any Item" selection like
+    // the dialog's Receive(SelectedAffixesChangedMessage) (upstream
+    // ac69bb36).
+    sync_affix_on_any_item(&mut state.affix_preset_editor, &preset_name, &draft_id)?;
     state.bump_rules_input_revision();
 
     // The selected preset's entries changed: re-project the entry
@@ -228,6 +239,8 @@ fn clear_set_affix_props(app: &AppWindow) {
     // default — the dialog indexes all ten slots unconditionally.
     app.set_set_affix_minimal_value(slint::SharedString::default());
     app.set_set_affix_slot_counters(Rc::new(VecModel::from(vec![0_i32; 10])).into());
+    app.set_set_affix_on_any_item(false);
+    app.set_set_affix_on_any_item_enabled(false);
 }
 
 /// The Done-gate error for the duplicate groups of one affix id, or
@@ -350,6 +363,25 @@ pub fn handle_add_affix_slot(
     Ok(())
 }
 
+/// Handle a click on the SetAffix dialog's "On Any Item" switch.
+///
+/// Upstream ac69bb36 (`SetAffixViewModel.IsAffixPlacedOnAnyItem` setter):
+/// every entry of the edited affix gets the new `IsAnyType`, and each
+/// `ItemAffixVM.IsAnyType` write saves the presets
+/// (`AffixManager.SetIsAnyType` + `SaveAffixPresets`). The caller re-seeds
+/// the dialog afterwards.
+pub fn handle_set_affix_on_any_item(
+    app: &AppWindow,
+    state: &mut AppState,
+    config_root: &Path,
+    affix_id: &str,
+    value: bool,
+) -> Result<(), String> {
+    set_affix_on_any_item(state, config_root, affix_id, value)?;
+    crate::actions::affix::project_affix_entries(app, state);
+    Ok(())
+}
+
 /// Handle one minimal-value field change of the SetAffix dialog.
 ///
 /// Upstream binds the `NumericUpDown` with
@@ -460,9 +492,41 @@ fn store_minimal_affix_value(
         .map_err(|e| format!("Failed to save minimal affix values: {e}"))
 }
 
+/// Write `IsAnyType` to every entry of `affix_id` in the selected preset and
+/// save the preset file; nothing is written when the preset holds no entry
+/// of the id (the switch is disabled then).
+fn set_affix_on_any_item(
+    state: &mut AppState,
+    config_root: &Path,
+    affix_id: &str,
+    value: bool,
+) -> Result<(), String> {
+    let preset_name = state
+        .affix_preset_editor
+        .selected_preset_name
+        .clone()
+        .ok_or_else(|| "No preset selected.".to_string())?;
+    let written = set_entries_on_any_item(
+        &mut state.affix_preset_editor,
+        &preset_name,
+        affix_id.trim(),
+        value,
+    )?;
+    if written == 0 {
+        return Ok(());
+    }
+    state.bump_rules_input_revision();
+    state
+        .persist_affix_presets_to_config(config_root)
+        .map_err(|error| format!("Failed to save affix entry: {error}"))?;
+    Ok(())
+}
+
 /// Append one per-slot entry to the selected preset and save the preset
 /// file (upstream `AddAffix`, AffixManager.cs:141-158). The appended entry
-/// carries the configured `DefaultColorNormal`.
+/// carries the configured `DefaultColorNormal`. The SetAffix dialog's
+/// selection-change validation then completes a mixed "On Any Item"
+/// selection (upstream ac69bb36), before the file is saved.
 fn add_affix_slot(
     state: &mut AppState,
     config_root: &Path,
@@ -480,18 +544,34 @@ fn add_affix_slot(
         .ok_or_else(|| "No preset selected.".to_string())?;
     let color =
         crate::actions::affix_cmds::default_entry_color(state, d4lc_gui::PresetEntryKind::Affix);
+    let tuning_prisms = catalog_tuning_prisms(state, affix_id);
     append_affix_slot_entry(
         &mut state.affix_preset_editor,
         &preset_name,
         affix_id,
         slot_token,
         &color,
+        &tuning_prisms,
     )?;
+    sync_affix_on_any_item(&mut state.affix_preset_editor, &preset_name, affix_id)?;
     state.bump_rules_input_revision();
     state
         .persist_affix_presets_to_config(config_root)
         .map_err(|error| format!("Failed to save affix entry: {error}"))?;
     Ok(())
+}
+
+/// The catalog `TuningPrisms` of an affix id, copied onto a manually added
+/// entry. Upstream AffixManager.AddAffix copies the dialog affix's
+/// `AffixInfo.TuningPrisms`; the port's affix info is the loaded screen
+/// catalog row of the same id. An unknown id (or no catalog) gives none.
+fn catalog_tuning_prisms(state: &AppState, affix_id: &str) -> Vec<String> {
+    state
+        .affix_catalog
+        .as_ref()
+        .and_then(|catalog| catalog.entry(d4lc_rules::CatalogKind::Affix, affix_id))
+        .map(|entry| entry.tuning_prisms.clone())
+        .unwrap_or_default()
 }
 
 /// Advance one sigil's dungeon tier through the upstream cycle and save
@@ -1255,6 +1335,215 @@ mod tests {
         };
         assert_eq!(color_of("boots"), Some("#0A0B0C".to_string()));
         assert_eq!(color_of("chest"), Some("#008000".to_string()));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn stored_any_type_flags(root: &std::path::Path) -> Vec<(String, String, bool)> {
+        let presets = d4lc_config::load_affix_presets(root).unwrap();
+        let preset = presets
+            .iter()
+            .find(|preset| preset.name == "Test")
+            .expect("the preset file must hold the edited preset");
+        preset
+            .item_affixes
+            .iter()
+            .map(|affix| (affix.id.clone(), affix.item_type.clone(), affix.is_any_type))
+            .collect()
+    }
+
+    #[test]
+    fn on_any_item_toggle_writes_every_entry_and_persists_is_any_type() {
+        // Upstream ac69bb36: the "On Any Item" switch writes IsAnyType to
+        // every entry of the affix; each ItemAffixVM.IsAnyType write saves
+        // the presets (SetIsAnyType + SaveAffixPresets).
+        let root = temp_config_root("on-any-item-persist");
+        let mut state = AppState::default_startup();
+        state.affix_preset_editor.create_preset("Test").unwrap();
+        super::add_affix_slot(&mut state, &root, "AttackSpeed", "helm").unwrap();
+        super::add_affix_slot(&mut state, &root, "AttackSpeed", "ring").unwrap();
+        super::add_affix_slot(&mut state, &root, "CritChance", "helm").unwrap();
+        let revision = state.rules_input_revision;
+
+        super::set_affix_on_any_item(&mut state, &root, "AttackSpeed", true)
+            .expect("the toggle should write");
+        assert!(state.rules_input_revision > revision);
+        let expected = |on: bool| {
+            vec![
+                ("AttackSpeed".to_string(), "helm".to_string(), on),
+                ("AttackSpeed".to_string(), "ring".to_string(), on),
+                ("CritChance".to_string(), "helm".to_string(), false),
+            ]
+        };
+        assert_eq!(stored_any_type_flags(&root), expected(true));
+
+        super::set_affix_on_any_item(&mut state, &root, "AttackSpeed", false).unwrap();
+        assert_eq!(stored_any_type_flags(&root), expected(false));
+
+        // A preset reload reads the flag back (round trip through the file).
+        // The hydrate migrates these test ids onto catalog identities, so
+        // the flags are compared in file order.
+        super::set_affix_on_any_item(&mut state, &root, "AttackSpeed", true).unwrap();
+        let mut reloaded = AppState::default_startup();
+        reloaded.hydrate_affix_presets_from_config(&root);
+        let preset = reloaded
+            .affix_preset_editor
+            .presets
+            .iter()
+            .find(|preset| preset.name == "Test")
+            .expect("the stored preset loads");
+        let flags: Vec<bool> = preset
+            .entries
+            .iter()
+            .map(|entry| entry.is_any_type)
+            .collect();
+        assert_eq!(flags, [true, true, false], "{:?}", preset.entries);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn adding_a_slot_to_an_any_item_affix_keeps_the_whole_affix_any_item() {
+        // Receive(SelectedAffixesChangedMessage) after AddAffix: a mixed
+        // selection is completed to all any-type, and that is what is saved.
+        let root = temp_config_root("on-any-item-mixed");
+        let mut state = AppState::default_startup();
+        state.affix_preset_editor.create_preset("Test").unwrap();
+        super::add_affix_slot(&mut state, &root, "AttackSpeed", "helm").unwrap();
+        super::set_affix_on_any_item(&mut state, &root, "AttackSpeed", true).unwrap();
+        super::add_affix_slot(&mut state, &root, "AttackSpeed", "ring").unwrap();
+        super::add_affix_slot(&mut state, &root, "CritChance", "helm").unwrap();
+        assert_eq!(
+            stored_any_type_flags(&root),
+            vec![
+                ("AttackSpeed".to_string(), "helm".to_string(), true),
+                ("AttackSpeed".to_string(), "ring".to_string(), true),
+                ("CritChance".to_string(), "helm".to_string(), false),
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_confirmed_new_entry_of_an_any_item_affix_becomes_any_item() {
+        // The port's form can add an entry through Done; the selection
+        // change it causes is validated like upstream's
+        // Receive(SelectedAffixesChangedMessage), so the affix stays uniformly
+        // "On Any Item".
+        let app = crate::test_window::new_app_window();
+        let root = temp_config_root("on-any-item-confirm");
+        let mut state = AppState::default_startup();
+        state.affix_preset_editor.create_preset("Test").unwrap();
+        super::add_affix_slot(&mut state, &root, "AttackSpeed", "helm").unwrap();
+        super::set_affix_on_any_item(&mut state, &root, "AttackSpeed", true).unwrap();
+
+        app.set_set_affix_edit_index(-1);
+        app.set_set_affix_entry_id("AttackSpeed".into());
+        app.set_set_affix_item_type("ring".into());
+        app.set_set_affix_color("#FF0000".into());
+        super::confirm_set_affix(&app, &mut state, &root).expect("a valid draft confirms");
+
+        assert_eq!(
+            stored_any_type_flags(&root),
+            vec![
+                ("AttackSpeed".to_string(), "helm".to_string(), true),
+                ("AttackSpeed".to_string(), "ring".to_string(), true),
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The vendored enUS catalog and the id of its AttackSpeed row, whose
+    /// upstream `TuningPrisms` are `["TuningStone_1"]`.
+    fn vendored_enus_catalog_with_attack_speed() -> (d4lc_rules::AffixCatalog, String) {
+        let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let workspace = manifest_dir
+            .parent()
+            .and_then(|crates| crates.parent())
+            .expect("workspace root");
+        let catalog =
+            d4lc_rules::AffixCatalog::load(&d4lc_assets::AssetRepository::new(workspace), "enUS")
+                .expect("the vendored enUS catalog");
+        let attack_speed = catalog
+            .entries(d4lc_rules::CatalogKind::Affix)
+            .iter()
+            .find(|entry| entry.id.starts_with("AttackSpeed;AttackSpeed_Greater;"))
+            .expect("the enUS AttackSpeed row")
+            .id
+            .clone();
+        (catalog, attack_speed)
+    }
+
+    #[test]
+    fn add_affix_slot_copies_the_catalog_tuning_prisms() {
+        // Upstream AffixManager.AddAffix: `TuningPrisms =
+        // affixInfo.TuningPrisms.ToList()` on the new entry, so the overlay
+        // can draw the prism hint for a manually added affix.
+        let (catalog, attack_speed) = vendored_enus_catalog_with_attack_speed();
+
+        let root = temp_config_root("slot-add-prisms");
+        let mut state = AppState::default_startup();
+        state.affix_preset_editor.create_preset("Test").unwrap();
+        state.affix_catalog = Some(catalog);
+        super::add_affix_slot(&mut state, &root, &attack_speed, "helm").unwrap();
+        // An id the catalog does not know keeps an empty list.
+        super::add_affix_slot(&mut state, &root, "NotInTheCatalog", "helm").unwrap();
+
+        let entries = state.affix_preset_editor.selected_preset_entries().unwrap();
+        assert_eq!(entries[0].tuning_prisms, ["TuningStone_1"]);
+        assert!(entries[1].tuning_prisms.is_empty());
+        let presets = d4lc_config::load_affix_presets(&root).unwrap();
+        let stored = &presets
+            .iter()
+            .find(|preset| preset.name == "Test")
+            .unwrap()
+            .item_affixes;
+        assert_eq!(stored[0].tuning_prisms, ["TuningStone_1"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_form_confirmed_new_entry_copies_the_catalog_tuning_prisms() {
+        // The port's second manual add path (SetAffix form Done with edit
+        // index -1) must give the new entry the catalog prisms like
+        // upstream AffixManager.AddAffix (`TuningPrisms =
+        // affixInfo.TuningPrisms.ToList()`), otherwise the matched row
+        // loses the prism hint it showed while unmatched.
+        let (catalog, attack_speed) = vendored_enus_catalog_with_attack_speed();
+        let app = crate::test_window::new_app_window();
+        let root = temp_config_root("form-add-prisms");
+        let mut state = AppState::default_startup();
+        state.affix_preset_editor.create_preset("Test").unwrap();
+        state.affix_catalog = Some(catalog);
+
+        app.set_set_affix_edit_index(-1);
+        app.set_set_affix_entry_id(attack_speed.as_str().into());
+        app.set_set_affix_item_type("helm".into());
+        app.set_set_affix_color("#FF0000".into());
+        super::confirm_set_affix(&app, &mut state, &root).expect("a valid draft confirms");
+
+        let entries = state.affix_preset_editor.selected_preset_entries().unwrap();
+        assert_eq!(entries[0].tuning_prisms, ["TuningStone_1"]);
+        let presets = d4lc_config::load_affix_presets(&root).unwrap();
+        let stored = &presets
+            .iter()
+            .find(|preset| preset.name == "Test")
+            .unwrap()
+            .item_affixes;
+        assert_eq!(stored[0].tuning_prisms, ["TuningStone_1"]);
+
+        // An edit confirm keeps the entry's stored prisms (not the catalog's).
+        let mut edited = entries[0].clone();
+        edited.tuning_prisms = vec!["TuningStone_2".into()];
+        state
+            .affix_preset_editor
+            .edit_entry("Test", edited)
+            .unwrap();
+        app.set_set_affix_edit_index(0);
+        app.set_set_affix_entry_id(attack_speed.as_str().into());
+        app.set_set_affix_item_type("helm".into());
+        app.set_set_affix_color("#00FF00".into());
+        super::confirm_set_affix(&app, &mut state, &root).expect("an edit confirms");
+        let entries = state.affix_preset_editor.selected_preset_entries().unwrap();
+        assert_eq!(entries[0].tuning_prisms, ["TuningStone_2"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 

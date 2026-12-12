@@ -35,6 +35,14 @@
 //   `NumericUpDown` bounds (`Minimum="0" Maximum="9999" Interval="0.1"`)
 //   are enforced by that handler, so the text field is the port's
 //   equivalent of the control's own input mask.
+// - "On Any Item" switch [upstream ac69bb36, SetAffixView.xaml ToggleSwitch,
+//   SetAffixViewModel.IsAffixPlacedOnAnyItem]: on when any entry of the
+//   affix is IsAnyType, enabled when the affix has an entry; a click reports
+//   the requested value through `on-any-item-toggled`, the host writes it to
+//   every entry of the affix, saves and re-seeds. Upstream's per-row AnyType
+//   column was removed in the same commit (the port never had one). The
+//   upstream tooltip (`rsTooltipOnAnyItem`) is the switch's accessible
+//   description; Slint has no tooltip.
 // - Done gate [SetAffixViewModel.cs:274-280]: upstream disables Done while
 //   the selected affixes of the edited id contain a duplicate
 //   (Type, IsImplicit, IsGreater, IsTempered) group; the port reports the
@@ -78,7 +86,12 @@ export component SetAffixDialog {
     in-out property <string> set-affix-minimal-value: "";
     in property <[int]> set-affix-slot-counters: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
+    // "On Any Item" switch (host-seeded, host-written).
+    in property <bool> set-affix-on-any-item: false;
+    in property <bool> set-affix-on-any-item-enabled: false;
+
     callback confirm();
+    callback on-any-item-toggled(bool);
     callback cancel();
     callback add-affix-slot(string);
     callback minimal-affix-value-edited(string);
@@ -414,6 +427,46 @@ export component SetAffixDialog {
                 TouchArea {
                     clicked => {
                         set-affix-is-greater = !set-affix-is-greater;
+                    }
+                }
+            }
+
+            // "On Any Item" switch (upstream ac69bb36).
+            Text {
+                text: @tr("On Any Item");
+                color: set-affix-on-any-item-enabled ? #EEEEEE : #777777;
+                font-size: 13px;
+                horizontal-alignment: left;
+                vertical-alignment: center;
+            }
+
+            Rectangle {
+                background: !set-affix-on-any-item-enabled ? #3A3A3A : set-affix-on-any-item ? #CC3333 : #555555;
+                border-radius: 10px;
+                preferred-width: 36px;
+                preferred-height: 20px;
+                min-width: 36px;
+                min-height: 20px;
+                // Accessibility + headless real-input test harness.
+                accessible-role: switch;
+                accessible-label: @tr("On Any Item");
+                accessible-description: @tr("Affix can be placed on any item.");
+                accessible-checked: set-affix-on-any-item;
+                accessible-enabled: set-affix-on-any-item-enabled;
+
+                Rectangle {
+                    background: set-affix-on-any-item-enabled ? #EEEEEE : #888888;
+                    border-radius: 9px;
+                    width: 16px;
+                    height: 16px;
+                    x: set-affix-on-any-item ? 18px : 2px;
+                    y: 2px;
+                }
+
+                TouchArea {
+                    enabled: set-affix-on-any-item-enabled;
+                    clicked => {
+                        on-any-item-toggled(!set-affix-on-any-item);
                     }
                 }
             }

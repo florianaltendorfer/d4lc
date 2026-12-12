@@ -252,6 +252,20 @@ pub(super) fn build_import_url_scenarios(client: &McpClient, window: McpHandle, 
         crate::actions::build_import_dialogs::MOBALYTICS_STATUS_BUILD_URL,
         "a build URL shows the detected line"
     );
+    // Upstream 1a688a53: a profile's builds list (URL ending in "builds")
+    // is a profile URL.
+    type_into_field(
+        client,
+        window,
+        root,
+        MOBALYTICS_PLACEHOLDER,
+        "https://mobalytics.gg/diablo-4/profile/some-user/builds",
+    );
+    assert_eq!(
+        read_ui(|app| app.get_import_mobalytics_url_status().to_string()),
+        crate::actions::build_import_dialogs::MOBALYTICS_STATUS_PROFILE_URL,
+        "a profile builds-list URL shows the profile line"
+    );
     click_on_ui("Done");
     assert!(!dialog_state().0, "Done must close import_preset");
 

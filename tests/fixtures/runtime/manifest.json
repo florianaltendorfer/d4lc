@@ -14,10 +14,10 @@
     "gate_command": "cargo run -q -p d4lc-cli -- upstream-asset-parity",
     "gate_success_line": "UPSTREAM_ASSET_PARITY_OK=true",
     "upstream_lock_file": "upstream.lock",
-    "upstream_lock_commit": "d508a473515fb6239a93a7a1a146b7ad007f01b1",
-    "upstream_lock_release": "v5.4.0.0",
+    "upstream_lock_commit": "d2c737ce5b3150282a58ee3af5a8134571799ac2",
+    "upstream_lock_release": "v5.5.0.0",
     "local_run": {
-      "ran_on": "2026-09-25",
+      "ran_on": "2026-11-13",
       "exit_code": 0,
       "copied_files_expected": 513,
       "missing_files": 0,
@@ -229,7 +229,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/d2core/expected/warning_cases.json",
-          "sha256": "b56fd3e391d468ee12216fe99085c73899c8051d109e3eccc24e92d20821267e"
+          "sha256": "7956158970cae93f476207ce1f6e991a9eee96f0538ecf39b5d0fabc005ad11d"
         }
       ],
       "game_ui_language": null,
@@ -259,7 +259,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/d2core/expected/whirlwind_arsenal.json",
-          "sha256": "424b0e07114ede2300f21aa8c83ffb3009f3509cb6116a98fc1979830620dc36"
+          "sha256": "e0f44ee87efbc6d4d8fce169b65794f267f176319bc80bebddb3898fc67417ba"
         }
       ],
       "game_ui_language": null,
@@ -367,7 +367,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/d4builds/expected/arc_lash_unknown.json",
-          "sha256": "3dc2ca69c41458b3d44e609be676bf27c862fa8822006e7c0ee2aecb53dafbcf"
+          "sha256": "142f14eaaa0e808d33e46e04d37544030608886a99db2be7dc5017a424ad010e"
         }
       ],
       "game_ui_language": null,
@@ -397,7 +397,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/d4builds/expected/whirlwind_endgame.json",
-          "sha256": "026c588cc0e821d1a3fe9aeccdaefa7bba9f2b95f852b6edc31cd97834b74534"
+          "sha256": "52fb0490a737cd6993cbb9a1e2830bf7653efd8d0ff5860754563fe109cac75f"
         }
       ],
       "game_ui_language": null,
@@ -479,7 +479,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/infinitybuilds/expected/whirlwind_endgame.json",
-          "sha256": "379cdcb715be638e02184e5352caa2c309b2b159fe445a86dede53b85ee8b699"
+          "sha256": "c7bc110dbfc69c3727c83de29c3cbce2aeae62a55f185fd5bcda1fc9c1d03846"
         }
       ],
       "game_ui_language": null,
@@ -613,7 +613,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/infinitybuilds/source/whirlwind_endgame.json",
-          "sha256": "7b7576b7308742a78d6f525734236b651522dcb544990068175d39b3b704246d"
+          "sha256": "84e4b96db1a4f5310eb5d2610652e95d839674bcb2d1fedc7e09a86141462227"
         }
       ],
       "game_ui_language": null,
@@ -639,7 +639,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/maxroll/expected/whirlwind_charm_seal.json",
-          "sha256": "e5d91b78db3a3ff4fa466ecd8716daada977b83aae11314ec80f7aa15b99ec24"
+          "sha256": "4e9bf8db666511802659ca6188fd0db0e8622bba4e5be3e2731b083142c439ad"
         }
       ],
       "game_ui_language": null,
@@ -648,7 +648,7 @@
       "expected_affix_rows": {
         "kind": "import_affix_preset",
         "defined_by": "crates/d4lc-rules/tests/fixtures/imports/maxroll/expected/whirlwind_charm_seal.json",
-        "row_count": 1
+        "row_count": 2
       },
       "provenance": {
         "source": "Static sanitized Maxroll provider fixture for the rule-import tests: no live provider call is made by the default suite.",
@@ -669,7 +669,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/maxroll/expected/whirlwind_endgame.json",
-          "sha256": "bd69a02a193d7683b5eaad2c754a4d58e5262ef69440c1fb538c98690e94d565"
+          "sha256": "f4742728f09d856ee88db5fb55bed1dfbdace585b708037c3ba27f3b0d796b3d"
         }
       ],
       "game_ui_language": null,
@@ -678,7 +678,7 @@
       "expected_affix_rows": {
         "kind": "import_affix_preset",
         "defined_by": "crates/d4lc-rules/tests/fixtures/imports/maxroll/expected/whirlwind_endgame.json",
-        "row_count": 6
+        "row_count": 7
       },
       "provenance": {
         "source": "Static sanitized Maxroll provider fixture for the rule-import tests: no live provider call is made by the default suite.",
@@ -833,7 +833,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/mobalytics/expected/build_multi_token_ids.json",
-          "sha256": "1bf881e00b667abd33048646f9b6c93fe8eb74f3252cbd5d87ff4ffbe973bb57"
+          "sha256": "100779ca1ee9d29bd37a53a57edde5b9e7ac177d04be41f70d23d1f0b52acb0f"
         }
       ],
       "game_ui_language": null,
@@ -863,7 +863,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/mobalytics/expected/build_slugified_rotation.json",
-          "sha256": "24e49f4dd7e2d8fff557f4c4bf5ed3b75eb6987708a62e521eb553153ea22ea9"
+          "sha256": "483f73134129f38f8efec240feb5d71c689d147367a386ac676417878367b5ec"
         }
       ],
       "game_ui_language": null,
@@ -975,7 +975,7 @@
       "files": [
         {
           "path": "crates/d4lc-rules/tests/fixtures/imports/mobalytics/source/build_slugified_rotation.json",
-          "sha256": "92ba0e729677a4f9b26b6062a524f8783917c9e89ac957892b5b04b8fe637dff"
+          "sha256": "29e05904586533691e5210e9f0847e2e5d39e64747c47fcbf3a566383e862ba8"
         }
       ],
       "game_ui_language": null,
